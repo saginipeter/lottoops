@@ -123,6 +123,20 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       })
     : null;
 
+  const closedShiftForReport = !openShift && requestedStep === "close" && requestedShiftId
+    ? await prisma.shift.findFirst({
+        where: { id: requestedShiftId, storeId: session.storeId, status: "CLOSED" },
+        select: {
+          id: true,
+          shiftNumber: true,
+          terminalId: true,
+          openedAt: true,
+          openedBy: { select: { name: true } },
+          inventoryAudit: { select: { id: true, status: true } },
+        },
+      })
+    : null;
+
   const recentClosedShift = openShift
     ? null
     : await prisma.shift.findFirst({
@@ -224,8 +238,13 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
 
   return (
     <>
-    <LivePageRefresh intervalMs={3000} />
-    {workflowStep && hydratedShiftData ? <ShiftWorkflow
+    {!closedShiftForReport && <LivePageRefresh intervalMs={3000} />}
+    {closedShiftForReport ? <ShiftWorkflow
+      shift={closedShiftForReport}
+      step="close"
+      activeDisplayPackIds={[]}
+      isClosed
+    /> : workflowStep && hydratedShiftData ? <ShiftWorkflow
       shift={hydratedShiftData}
       step={workflowStep}
       activeDisplayPackIds={activePackIds}

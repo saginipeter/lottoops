@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, LoaderCircle, ScanLine } from "lucide-react";
 import { PhoneBarcodeScanner } from "@/components/inventory/phone-barcode-scanner";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { ReportActions } from "@/components/reports/report-actions";
+import { loadShiftReportDocument } from "@/lib/shift-report";
 import {
   isShiftAuditPhaseComplete,
   type ShiftAuditPhase,
@@ -38,10 +40,12 @@ export function ShiftWorkflow({
   shift,
   step,
   activeDisplayPackIds,
+  isClosed = false,
 }: {
   shift: ShiftInfo;
   step: ShiftWorkflowStep;
   activeDisplayPackIds: string[];
+  isClosed?: boolean;
 }) {
   const terminalId = shift.terminalId ?? "";
   const shiftUrl = `/shifts?terminal=${encodeURIComponent(terminalId)}&shiftId=${encodeURIComponent(shift.id)}`;
@@ -271,10 +275,21 @@ export function ShiftWorkflow({
       </section>}
 
       {step === "close" && <section className="border-2 border-emerald-600 bg-white p-6 shadow-md sm:p-9">
-        {closed ? <div role="status" aria-live="polite">
+        {(closed || isClosed) ? <div role="status" aria-live="polite">
           <div className="flex items-center gap-3"><CheckCircle2 className="text-emerald-700" size={32} /><h2 className="text-2xl font-black">Shift closed successfully</h2></div>
-          <p className="mt-3 text-base text-slate-600">The ending audit and Register Scratch Off Sales were recorded.</p>
-          <div className="mt-5 flex flex-wrap gap-3"><LogoutButton label="Sign out now" className="min-h-12 px-5 font-bold" /><Link href="/shifts" className="inline-flex min-h-12 items-center justify-center border border-slate-300 px-5 font-bold text-slate-700 hover:bg-slate-50">Shift Management</Link></div>
+          <p className="mt-3 text-base font-semibold text-slate-700">The ending audit and Register Scratch Off Sales were recorded. Review or print the shift report, then sign out before the next employee uses this terminal.</p>
+          <div className="mt-6 space-y-5">
+            <section className="border border-slate-200 bg-slate-50 p-4 sm:p-5" aria-label="Finalized shift report">
+              <h3 className="mb-3 text-lg font-black">Finalized Shift Report</h3>
+              <ReportActions
+                key={shift.id}
+                loadDocument={() => loadShiftReportDocument(shift.id)}
+                viewLabel="View Shift Report"
+                printLabel="Print Shift Report"
+              />
+            </section>
+            <LogoutButton label="Sign out now" className="min-h-14 w-full justify-center px-6 text-base font-black sm:w-auto" />
+          </div>
         </div> : <>
           <div className="flex items-start gap-4"><CheckCircle2 className="mt-1 shrink-0 text-emerald-700" size={34} /><div>
             <h2 className="operator-guidance mt-3 p-4 text-left text-emerald-950">Ending audit successful, please enter scratch-off sales and close the shift</h2>
@@ -292,7 +307,7 @@ export function ShiftWorkflow({
         </>}
       </section>}
 
-      <div className="mt-5"><Link href={shiftUrl} className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-bold text-slate-600 hover:text-[#087da8]">Shift Management</Link></div>
+      {!isClosed && !closed && <div className="mt-5"><Link href={shiftUrl} className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-bold text-slate-600 hover:text-[#087da8]">Shift Management</Link></div>}
     </main>
   </div>;
 }

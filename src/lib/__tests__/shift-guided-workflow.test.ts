@@ -50,3 +50,17 @@ test("shift routes expose the exclusive audit steps and exact completion prompts
   assert.match(posPage, /href=\{`\/shifts\?terminal=[\s\S]*?&step=ending`\}/);
   assert.match(posPage, />\s*Close Shift\s*</);
 });
+
+test("closed shift route reload preserves the finalized report and logout screen", () => {
+  const page = readFileSync("src/app/(dashboard)/shifts/page.tsx", "utf8");
+  const workflow = readFileSync("src/components/shifts/shift-workflow.tsx", "utf8");
+
+  assert.match(page, /requestedStep === "close" && requestedShiftId[\s\S]*?storeId: session\.storeId, status: "CLOSED"/);
+  assert.match(page, /!closedShiftForReport && <LivePageRefresh/);
+  assert.match(page, /shift=\{closedShiftForReport\}[\s\S]*?step="close"[\s\S]*?isClosed/);
+  assert.match(workflow, /ReportActions[\s\S]*?loadShiftReportDocument\(shift\.id\)/);
+  assert.match(workflow, /printLabel="Print Shift Report"/);
+  assert.match(workflow, /LogoutButton label="Sign out now"/);
+  assert.match(workflow, /Review or print the shift report, then sign out before the next employee uses this terminal\./);
+  assert.match(workflow, /!isClosed && !closed/);
+});
