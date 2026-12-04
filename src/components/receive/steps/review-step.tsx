@@ -131,8 +131,8 @@ export function ReviewStep({
                 Review shipment
               </h2>
 
-              <p className="text-sm text-gray-500">
-                Verify all shipment information before confirming.
+                <p className="operator-guidance-hint">
+                  Verify all shipment information before confirming.
               </p>
 
             </div>
@@ -184,7 +184,7 @@ export function ReviewStep({
               <label className="rounded-xl border bg-gray-50 p-4">
                 <span className="text-xs uppercase tracking-wide text-gray-500">Expected Inventory Cost</span>
                 <input type="number" onWheel={(event) => event.currentTarget.blur()} min="0" step="0.01" value={expectedRetailValue || ""} onChange={(event) => setShipment((current) => ({ ...current, expectedRetailValue: Number(event.target.value) }))} className="mt-2 w-full border border-gray-300 bg-white px-3 py-2 font-semibold outline-none focus:border-emerald-600" />
-                <span className="mt-1 block text-[11px] text-gray-500">Enter the supplier cost; the system validates it against 95% of face value.</span>
+                <span className="operator-guidance-hint mt-1 block">Enter the supplier cost; the system validates it against 95% of face value.</span>
               </label>
               <Info
                 label="Calculated Cost (95%)"
@@ -298,7 +298,7 @@ export function ReviewStep({
           <DialogHeader>
             <DialogTitle>Approve shipment override</DialogTitle>
             <DialogDescription>
-              Enter a detailed reason for approving this shipment discrepancy. At least 10 characters are required.
+              <span className="operator-guidance-hint block">Enter a detailed reason for approving this shipment discrepancy. At least 10 characters are required.</span>
             </DialogDescription>
           </DialogHeader>
           <label className="grid gap-2 text-sm font-medium text-text" htmlFor="shipment-override-reason">

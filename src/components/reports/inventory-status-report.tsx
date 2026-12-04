@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { ReportActions } from "@/components/reports/report-actions";
 import type { ReportDateRangeValue } from "@/components/reports/report-date-filter";
+import { formatReportTimestamp } from "@/lib/report-timestamp";
 import { createInventoryStatusReportDocument, type InventoryReportRow as PackRow, type PackStatus } from "@/lib/activity-inventory-report-documents";
 
 const EMPTY_ROWS: PackRow[] = [];
@@ -117,13 +118,15 @@ export function InventoryStatusReport({ dateRange }: { dateRange: ReportDateRang
               <th className="py-2 pr-3">Serial</th>
               <th className="py-2 pr-3 text-right">Qty</th>
               <th className="py-2 pr-3 text-right">Retail Value</th>
+              <th className="py-2 pr-3">Receiving Date</th>
+              <th className="py-2 pr-3">Activation Date/Timestamp</th>
               <th className="py-2 pr-3">Reason</th>
             </tr>
           </thead>
           <tbody>
             {!loading && rows.length === 0 && (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-text-secondary">
+                <td colSpan={10} className="py-8 text-center text-text-secondary">
                   No packs found for this filter.
                 </td>
               </tr>
@@ -140,6 +143,8 @@ export function InventoryStatusReport({ dateRange }: { dateRange: ReportDateRang
                 <td className="py-2 pr-3 text-xs">{row.serialNumber}</td>
                 <td className="py-2 pr-3 text-right">{row.ticketQuantity ?? 0}</td>
                 <td className="py-2 pr-3 text-right">${Number(row.retailValue).toFixed(2)}</td>
+                <td className="py-2 pr-3">{row.receivedAt ? formatReportTimestamp(row.receivedAt) : "Not recorded"}</td>
+                <td className="py-2 pr-3">{row.activatedAt ? formatReportTimestamp(row.activatedAt) : "Not activated"}</td>
                 <td className="py-2 pr-3">{row.activeRemovalReason ?? row.removalReason ?? "—"}</td>
               </tr>
             ))}
@@ -148,7 +153,7 @@ export function InventoryStatusReport({ dateRange }: { dateRange: ReportDateRang
               <tr className="border-t-2 border-border bg-surface-soft font-semibold">
                 <td className="py-2 pr-3"></td>
                 <td className="py-2 pr-3">Total packs: {rows.length}</td>
-                <td className="py-2 pr-3" colSpan={6}></td>
+                <td className="py-2 pr-3" colSpan={8}></td>
               </tr>
             </tfoot>
           </table>

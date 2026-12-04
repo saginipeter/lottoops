@@ -191,8 +191,8 @@ export function ConfirmStep({
                 Confirm & choose destination
               </h2>
 
-              <p className="text-gray-500">
-                Choose where these packs should go.
+            <p className="operator-guidance-hint mt-1">
+              Choose where these packs should go.
               </p>
 
             </div>
@@ -207,7 +207,7 @@ export function ConfirmStep({
             Choose Destination
           </h3>
 
-          <p className="mb-4 text-sm text-gray-600">
+          <p className="operator-guidance-hint mb-4">
             Where should these packs be sent after receipt?
           </p>
 
@@ -278,7 +278,7 @@ export function ConfirmStep({
         <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-hidden">
           <DialogHeader><DialogTitle>Activate packs on display</DialogTitle></DialogHeader>
           <div className="min-h-0 space-y-5 overflow-y-auto pr-1">
-            <p className="text-sm text-gray-600">These packs will be activated immediately and assigned to the next available displays. Confirm the ticket tracking order before receiving them.</p>
+            <p className="operator-guidance p-3">These packs will be activated immediately and assigned to the next available displays. Confirm the ticket tracking order before receiving them.</p>
             <div>
               <label className="mb-2 block text-sm font-medium">Ticket Tracking Order</label>
               <div className="grid gap-3 sm:grid-cols-2">

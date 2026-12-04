@@ -16,7 +16,6 @@ export function PackActions({
   const router = useRouter();
   const [savingTicket, setSavingTicket] = useState(false);
   const [movingDisplay, setMovingDisplay] = useState(false);
-  const [markingSoldOut, setMarkingSoldOut] = useState(false);
 
   async function handleUpdateCurrentTicket() {
     if (pack.status !== "ACTIVE") {
@@ -129,40 +128,10 @@ export function PackActions({
     }
   }
 
-  async function handleMarkSoldOut() {
-    if (pack.status !== "ACTIVE") {
-      alert("Only active packs can be marked as having no tickets remaining.");
-      return;
-    }
-
-    const confirmed = window.confirm("Mark this pack as having no tickets remaining?");
-    if (!confirmed) return;
-
-    try {
-      setMarkingSoldOut(true);
-      const res = await fetch("/api/packs/mark-sold-out", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ packId: pack.id }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "Unable to update the pack status.");
-        return;
-      }
-      router.refresh();
-    } catch (error) {
-      console.error(error);
-      alert("Unable to update the pack status.");
-    } finally {
-      setMarkingSoldOut(false);
-    }
-  }
-
   return (
     <Panel className="space-y-4 p-6">
       <Button className="w-full" onClick={handleUpdateCurrentTicket} disabled={savingTicket}>
-        {savingTicket ? "Correcting Ticket Position..." : "Correct Ticket Position"}
+        {savingTicket ? "Correcting Ticket Number..." : "Correct Ticket Number"}
       </Button>
 
       <Button
@@ -174,14 +143,6 @@ export function PackActions({
         {movingDisplay ? "Moving..." : "Move Display"}
       </Button>
 
-      <Button
-        variant="destructive"
-        className="w-full"
-        onClick={handleMarkSoldOut}
-        disabled={markingSoldOut}
-      >
-        {markingSoldOut ? "Marking..." : "Mark No Tickets Remaining"}
-      </Button>
     </Panel>
   );
 }

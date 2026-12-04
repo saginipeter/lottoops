@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ScanLine, Keyboard, Plus } from "lucide-react";
+import { normalizeReceivingPackBarcode } from "@/lib/scanner-validation";
+import { ERROR_NOTICE_DURATION_MS } from "@/lib/notification-timing";
 
 interface ScanInputProps {
   onScan: (serial: string) => void;
@@ -26,7 +28,13 @@ interface ScanInputProps {
 export function ScanInput({ onScan, disabled, placeholder }: ScanInputProps) {
   const [value, setValue] = useState("");
   const [manualMode, setManualMode] = useState(false);
+  const [invalidScan, setInvalidScan] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const invalidNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (invalidNoticeTimerRef.current !== null) clearTimeout(invalidNoticeTimerRef.current);
+  }, []);
 
   // Keep focus on the scan field at all times, since a scanner only ever
   // "types" into whatever has focus. Re-focus on mount, after every scan,
@@ -42,12 +50,23 @@ export function ScanInput({ onScan, disabled, placeholder }: ScanInputProps) {
     return () => window.removeEventListener("focus", refocus);
   }, [disabled, manualMode]);
 
-  function submit() {
-    const trimmed = value.trim();
-    if (trimmed) {
-      onScan(trimmed);
-      setValue("");
+  function submit(rawValue = value) {
+    if (!rawValue.trim()) return;
+    const serial = normalizeReceivingPackBarcode(rawValue);
+    setValue("");
+    if (!serial) {
+      setInvalidScan(true);
+      if (invalidNoticeTimerRef.current !== null) clearTimeout(invalidNoticeTimerRef.current);
+      invalidNoticeTimerRef.current = setTimeout(() => {
+        setInvalidScan(false);
+        invalidNoticeTimerRef.current = null;
+      }, ERROR_NOTICE_DURATION_MS);
+      inputRef.current?.focus();
+      return;
     }
+    setInvalidScan(false);
+    onScan(serial);
+    inputRef.current?.focus();
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -76,7 +95,23 @@ export function ScanInput({ onScan, disabled, placeholder }: ScanInputProps) {
             ref={inputRef}
             type="text"
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => {
+              const nextValue = e.target.value;
+              const digits = nextValue.replace(/\D/g, "");
+              setValue(nextValue);
+              if (digits.length > 14) {
+                setValue("");
+                setInvalidScan(true);
+                if (invalidNoticeTimerRef.current !== null) clearTimeout(invalidNoticeTimerRef.current);
+                invalidNoticeTimerRef.current = setTimeout(() => {
+                  setInvalidScan(false);
+                  invalidNoticeTimerRef.current = null;
+                }, ERROR_NOTICE_DURATION_MS);
+                inputRef.current?.focus();
+                return;
+              }
+              if (digits.length === 14) submit(nextValue);
+            }}
             onKeyDown={handleKeyDown}
             disabled={disabled}
             autoComplete="off"
@@ -94,7 +129,7 @@ export function ScanInput({ onScan, disabled, placeholder }: ScanInputProps) {
         {manualMode && (
           <button
             type="button"
-            onClick={submit}
+            onClick={() => submit()}
             disabled={disabled || !value.trim()}
             className="flex items-center gap-1.5 rounded-md bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-40"
           >
@@ -104,11 +139,13 @@ export function ScanInput({ onScan, disabled, placeholder }: ScanInputProps) {
         )}
       </div>
 
+      {invalidScan && <p role="status" aria-live="polite" className="mt-2 text-sm font-semibold text-red-700">That is not a complete 14-digit pack barcode. Scan again.</p>}
+
       <button
         type="button"
         onClick={() => setManualMode((v) => !v)}
         disabled={disabled}
-        className="mt-2 flex items-center gap-1.5 text-xs text-text-tertiary hover:text-accent transition-colors disabled:opacity-40"
+        className="operator-guidance-hint mt-3 flex items-center gap-1.5 border-0 bg-transparent p-0 text-left hover:text-[#0369a1] transition-colors disabled:opacity-40"
       >
         {manualMode ? (
           <>

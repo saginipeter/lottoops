@@ -75,7 +75,8 @@ function assertNumericDisplays(rows: Array<{ display?: string; slotNumber?: stri
 
 test("display ordering is numeric at the actual inventory, display-slot, audit, and shift-report paths", async (context) => {
   const require = createRequire(import.meta.url);
-  const paths = ["../api-session", "../get-session", "../prisma"].map((path) => require.resolve(path));
+  // This render tests display order; navigation is exercised with its provider in dedicated tests.
+  const paths = ["../api-session", "../get-session", "../prisma", "../../components/layout/back-button"].map((path) => require.resolve(path));
   const originals = paths.map((path) => require.cache[path]);
   const fakePrisma = {
     $executeRawUnsafe: async () => 1,
@@ -121,6 +122,7 @@ test("display ordering is numeric at the actual inventory, display-slot, audit, 
     { getApiSession: async () => session },
     { getSession: async () => ({ ...session, role: "OWNER" }) },
     { prisma: fakePrisma },
+    { BackButton: () => createElement("button", { type: "button" }, "Back") },
   ];
   paths.forEach((path, index) => {
     require.cache[path] = { id: path, filename: path, loaded: true, exports: replacements[index] } as NodeJS.Module;

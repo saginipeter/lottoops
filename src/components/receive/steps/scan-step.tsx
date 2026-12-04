@@ -414,7 +414,7 @@ export function ScanStep({
             />
             Automatically add catalog-matched packs to the scanned list
           </label>
-          <p className="mb-4 text-xs text-text-secondary">Turn this off to review or override price and quantity before each pack is staged.</p>
+          <p className="operator-guidance-hint mb-4">Turn this off to review or override price and quantity before each pack is staged.</p>
           <BarcodeScanner barcode={barcode} onScan={handleScan} resumeKey={cameraResumeKey} />
           {queuedScanCount > 0 && (
             <p role="status" className="mt-2 text-xs font-medium text-blue-700">
@@ -476,7 +476,7 @@ export function ScanStep({
               }))
             }
           />
-          <p className="mt-2 text-[11px] text-text-tertiary">Optional — add a photo only when the pack needs visual verification.</p>
+          <p className="operator-guidance-hint mt-2">Optional — add a photo only when the pack needs visual verification.</p>
           {packImage && <p className="mt-2 text-sm text-green-600">✓ Image uploaded</p>}
         </Panel>
 
@@ -542,7 +542,7 @@ export function ScanStep({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-semibold text-amber-900">Need to change the detected game details?</p>
-                <p className="mt-1 text-xs text-amber-800">Choose Override before adding this pack if the price or ticket quantity is different.</p>
+              <p className="operator-guidance-hint mt-1">Choose Override before adding this pack if the price or ticket quantity is different.</p>
               </div>
               <Button type="button" variant="outline" onClick={() => setManualOverrideEnabled(true)}>
                 Override Before Adding Pack
@@ -558,7 +558,7 @@ export function ScanStep({
           </Button>
           {!shipmentReady && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              <span>Save shipment details and set the expected pack count before adding packs.</span>
+              <span className="operator-guidance-hint">Save shipment details and set the expected pack count before adding packs.</span>
               <Button type="button" variant="outline" size="sm" onClick={previousStep}>Go to shipment details</Button>
             </div>
           )}
@@ -571,7 +571,7 @@ export function ScanStep({
 
         <div className="lg:col-span-2">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-text-secondary">Scan several packs, select the rows you want, and add them together.</p>
+            <p className="operator-guidance-hint">Scan several packs, select the rows you want, and add them together.</p>
             <Button type="button" onClick={() => void handleAddSelectedPacks()} disabled={selectedDraftPacks.length === 0 || addingSelected || savingPack || savingPacks}>
               {addingSelected ? "Adding Selected..." : `Add Selected to Shipment${selectedDraftPacks.length ? ` (${selectedDraftPacks.length})` : ""}`}
             </Button>

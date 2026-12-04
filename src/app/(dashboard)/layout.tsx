@@ -5,6 +5,7 @@ import { ConsoleTopBar } from "@/components/layout/console-top-bar";
 import { InactivityGuard } from "@/components/auth/inactivity-guard";
 import { AccessProvider } from "@/components/auth/access-context";
 import { SupportChatWidget } from "@/components/support/support-chat-widget";
+import { NavigationHistoryProvider } from "@/components/layout/navigation-history-provider";
 
 export default async function DashboardLayout({
   children,
@@ -50,22 +51,24 @@ export default async function DashboardLayout({
       };
 
   return (
-    <div className="dashboard-shell flex h-screen min-w-0 flex-col overflow-hidden bg-bg">
-      <ConsoleTopBar user={user} />
-      {session && <InactivityGuard role={session.role} rememberMe={session.rememberMe === true} />}
-      <AccessProvider user={user}>
-        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-          {session?.impersonatedBy && <ImpersonationBanner adminName={session.impersonatedBy.name} />}
-          {children}
-        </main>
-      </AccessProvider>
-      {session && <SupportChatWidget
-        role={session.role}
-        currentStoreId={session.storeId}
-        stores={session.role === "OWNER" || session.role === "MANAGER" || session.role === "EMPLOYEE" || session.role === "SHIFT_LEAD"
-          ? [{ id: session.storeId, name: session.storeName }]
-          : []}
-      />}
-    </div>
+    <NavigationHistoryProvider>
+      <div className="dashboard-shell flex h-screen min-w-0 flex-col overflow-hidden bg-bg">
+        <ConsoleTopBar user={user} />
+        {session && <InactivityGuard role={session.role} rememberMe={session.rememberMe === true} />}
+        <AccessProvider user={user}>
+          <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+            {session?.impersonatedBy && <ImpersonationBanner adminName={session.impersonatedBy.name} />}
+            {children}
+          </main>
+        </AccessProvider>
+        {session && <SupportChatWidget
+          role={session.role}
+          currentStoreId={session.storeId}
+          stores={session.role === "OWNER" || session.role === "MANAGER" || session.role === "EMPLOYEE" || session.role === "SHIFT_LEAD"
+            ? [{ id: session.storeId, name: session.storeName }]
+            : []}
+        />}
+      </div>
+    </NavigationHistoryProvider>
   );
 }

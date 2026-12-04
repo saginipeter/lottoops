@@ -458,7 +458,7 @@ export function ReceiveScanSession() {
             )}
           </Button>
 
-          <p className="mt-3 text-xs leading-relaxed text-text-tertiary">
+          <p className="operator-guidance-hint mt-3">
             Packs are saved as back stock once you save the batch. Activate
             them to a display slot when you are ready to put them on the
             board.

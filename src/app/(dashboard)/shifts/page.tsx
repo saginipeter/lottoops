@@ -6,12 +6,15 @@ import { getShiftParticipants } from "@/lib/shift-participants";
 import { ensureDeviceRegistrySchema } from "@/lib/device-registry";
 import { LivePageRefresh } from "@/components/layout/live-page-refresh";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { ShiftWorkflow } from "@/components/shifts/shift-workflow";
+import { isShiftAuditPhaseComplete, resolveShiftWorkflowStep } from "@/components/shifts/workflow-state";
+import { BackButton } from "@/components/layout/back-button";
 
 interface ShiftsPageProps {
   searchParams?: Promise<{
     terminal?: string;
     shiftId?: string;
+    step?: string;
   }>;
 }
 
@@ -39,7 +42,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
           <div className="w-full max-w-xl border border-amber-300 bg-white p-6 shadow-sm sm:p-8">
             <h1 className="text-2xl font-black text-[#17233f]">Unable to verify shift status</h1>
             <p className="mt-3 text-sm leading-6 text-slate-600">LottoOps cannot confirm that a shift is open or that its opening audit is complete while the database is unavailable. Ticket tracking remains locked until the connection is restored.</p>
-            <Link href={session.role === "EMPLOYEE" ? "/employee" : "/"} className="mt-5 inline-flex min-h-12 items-center justify-center bg-[#17233f] px-5 font-bold text-white">Back to dashboard</Link>
+            <BackButton fallback={session.role === "EMPLOYEE" ? "/employee" : "/"} className="mt-5 border-2 border-[#17233f] bg-[#17233f] px-5 text-sm text-white hover:bg-[#24365e]" />
           </div>
         </main>
       </div>
@@ -47,6 +50,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
   }
 
   const resolvedSearchParams = (await searchParams) ?? {};
+  const requestedStep = typeof resolvedSearchParams.step === "string" ? resolvedSearchParams.step : undefined;
   const staffBound = session.role === "EMPLOYEE" || session.role === "SHIFT_LEAD";
   let terminalOptions = ["T1", "T2"];
   try {
@@ -213,11 +217,19 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
     : [];
   const activePackIds = activeDisplayPacks.map((pack) => pack.id);
   const hydratedShiftData = shiftData;
+  const auditLines = hydratedShiftData?.inventoryAudit?.lines ?? [];
+  const openingAuditComplete = Boolean((hydratedShiftData?.inventoryAudit?.status === "OPEN" || hydratedShiftData?.inventoryAudit?.status === "COMPLETED") && isShiftAuditPhaseComplete("beginning", activePackIds, auditLines));
+  const endingAuditComplete = hydratedShiftData?.inventoryAudit?.status === "COMPLETED";
+  const workflowStep = hydratedShiftData ? resolveShiftWorkflowStep(requestedStep, openingAuditComplete, endingAuditComplete) : null;
 
   return (
     <>
     <LivePageRefresh intervalMs={3000} />
-    <ShiftPos
+    {workflowStep && hydratedShiftData ? <ShiftWorkflow
+      shift={hydratedShiftData}
+      step={workflowStep}
+      activeDisplayPackIds={activePackIds}
+    /> : <ShiftPos
       shift={hydratedShiftData}
       recentClosedShift={recentClosedShift ? JSON.parse(JSON.stringify(recentClosedShift)) : null}
       terminalId={terminalId}
@@ -233,7 +245,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       participants={JSON.parse(JSON.stringify(participants))}
       employeeName={session.name}
       storeName={session.storeName ?? "LottoOps Store"}
-    />
+    />}
     </>
   );
 }

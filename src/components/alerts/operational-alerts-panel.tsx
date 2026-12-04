@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { alertCategories, filterAndSortAlerts, getAlertResolutionGuidance, type AlertCategory, type AlertSort } from "./alert-categories";
 import { formatReportTimestamp } from "@/lib/report-timestamp";
+import { getOperationalAlertDisplayLabel } from "@/lib/alert-display-number";
 
-interface OperationalAlert { id: string; alertKey: string; type: string; severity: string; title: string; detail: string; createdAt: string; entityId: string; packNumber?: string | null; gameNumber?: string | null; }
+interface OperationalAlert { id: string; alertKey: string; type: string; severity: string; title: string; detail: string; createdAt: string; entityId: string; packNumber?: string | null; gameNumber?: string | null; displayNumber?: string | null; }
 
 const severityStyle: Record<string, string> = { URGENT: "border-red-300 bg-red-50 text-red-800", HIGH: "border-orange-300 bg-orange-50 text-orange-800", MEDIUM: "border-amber-300 bg-amber-50 text-amber-800" };
 
@@ -87,22 +88,28 @@ export function OperationalAlertsPanel({ category: selectedCategory, onCategoryC
           : filteredAlerts.length === 0 ? <p className="mt-4 text-sm text-text-secondary">No alerts in this category.</p>
             : <div className="mt-4 space-y-2">{filteredAlerts.map((alert) => {
               const guidance = getAlertResolutionGuidance(alert.type);
+              const displayLabel = getOperationalAlertDisplayLabel(alert);
+              const identityLabels = [
+                alert.packNumber ? `Pack #${alert.packNumber}` : displayLabel ? "Pack # not recorded" : null,
+                alert.gameNumber ? `Game #${alert.gameNumber}` : null,
+                displayLabel,
+              ].filter((label): label is string => Boolean(label));
               return <div key={alert.id} className={`rounded-md border px-3 py-3 ${severityStyle[alert.severity] ?? "border-border bg-surface-soft text-text"}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-1 items-start gap-2"><Clock3 size={15} className="mt-0.5 shrink-0" /><div className="min-w-0">
                     <p className="text-sm font-semibold">{alert.title} <span className="ml-1 text-[10px] uppercase">{alert.severity}</span></p>
                     <p className="mt-1 text-[11px] font-medium opacity-80">Reported {formatReportTimestamp(alert.createdAt)}</p>
-                    {(alert.packNumber || alert.gameNumber) && <p className="mt-1 text-xs font-bold">{alert.packNumber ? `Pack #${alert.packNumber}` : "Pack # not recorded"}{alert.gameNumber ? ` · Game #${alert.gameNumber}` : ""}</p>}
+                    {identityLabels.length > 0 && <p className="mt-1 text-xs font-bold">{identityLabels.join(" · ")}</p>}
                     <p className="mt-1 break-words text-xs">{alert.detail}</p>
                   </div></div>
                   <Button size="sm" variant="outline" onClick={() => { void clearAlert(alert); }} disabled={clearingId === alert.id} className="shrink-0 bg-white"><Check size={13} />{clearingId === alert.id ? "Clearing…" : "Review & Clear Alert"}</Button>
                 </div>
                 <details className="mt-3 border-t border-current/15 pt-2">
                   <summary className="min-h-9 cursor-pointer select-none text-xs font-bold underline decoration-dotted underline-offset-4">What to do next</summary>
-                  <div className="mt-2 rounded bg-white/70 p-3 text-xs">
-                    <ol className="list-decimal space-y-1 pl-4">{guidance.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+                  <div className="operator-guidance mt-2 rounded p-3 text-sm">
+                    <ol className="operator-guidance-list list-decimal space-y-1 pl-4">{guidance.steps.map((step) => <li key={step}>{step}</li>)}</ol>
                     {guidance.href && guidance.linkLabel && <a href={guidance.href} className="mt-3 inline-flex min-h-9 items-center gap-1 font-bold underline underline-offset-2">{guidance.linkLabel}<ArrowUpRight size={13} /></a>}
-                    <p className="mt-2 text-[11px]">After checking the source record, use <strong>Review &amp; Clear Alert</strong> to remove this alert from the active list. Clearing it does not change inventory or audit records.</p>
+                    <p className="operator-guidance-hint mt-2">After checking the source record, use <strong>Review &amp; Clear Alert</strong> to remove this alert from the active list. Clearing it does not change inventory or audit records.</p>
                   </div>
                 </details>
               </div>;

@@ -15,9 +15,10 @@ test("ticket return endpoints restore immediately and resolve reviews without re
   const initial = () => ({
     pack: { id: "pack", storeId: "store", serialNumber: "P1", packNumber: "P1", status: "ACTIVE", currentTicketNumber: 9, firstTicket: 1, ticketQuantity: 10, ticketPrice: null as number | null, game: { price: 5, gameNumber: "1234" }, completedAt: null },
     shift: { id: "shift", storeId: "store", status: "OPEN", shiftNumber: 1, terminalId: "T1", registerScratchOffSales: null as number | null, registerScratchOffSalesRecordedAt: null as Date | null, registerScratchOffSalesRecordedById: null as string | null, openingCash: 0, expectedCash: null, countedCash: null, cashVariance: null, cashReconciledAt: new Date("2019-01-01T00:00:00.000Z"), cashReconciledById: "historic-cash-user", lines: [{ id: "line", packId: "pack", slotNumber: "1", beginningTicket: 10, endingTicket: 9, ticketsSold: 1, salesAmount: 5 }] },
-    slot: { id: "slot", storeId: "store", packId: "pack" as string | null },
+    slot: { id: "slot", storeId: "store", slotNumber: "1", packId: "pack" as string | null },
+    reassignedSlot: { id: "slot-b", storeId: "store", slotNumber: "2", packId: null as string | null },
     // Deliberately older than two minutes and sold by somebody else.
-    events: [{ id: "sale", ticketBarcode: "barcode", scannedAt: new Date("2020-01-01"), scannedById: "other-staff", terminalId: "T1", loginSessionId: null, ticketPrice: 5 }] as Array<{ id: string; ticketBarcode: string; scannedAt: Date; scannedById: string; terminalId?: string | null; loginSessionId?: string | null; clientRequestId?: string | null; ticketPrice?: number }>,
+    events: [{ id: "sale", ticketBarcode: "barcode", scannedAt: new Date("2020-01-01"), scannedById: "other-staff", terminalId: "T1", loginSessionId: null, ticketPrice: 5, displayNumber: "1" }] as Array<{ id: string; ticketBarcode: string; scannedAt: Date; scannedById: string; terminalId?: string | null; loginSessionId?: string | null; clientRequestId?: string | null; ticketPrice?: number; displayNumber?: string | null }>,
     loginSessions: [{ id: "login-session", storeId: "store", shiftId: "shift", endedAt: null as Date | null }, { id: "other-session", storeId: "store", shiftId: "other-shift", endedAt: null as Date | null }],
     requests: [] as Array<{ id: string; storeId: string; shiftId: string; packId: string; status: string; saleEventId?: string; ticketBarcode?: string }>,
     notifications: [] as Array<{ id: string; entityId: string; notificationType: string; eventKey: string; packId?: string | null; title: string; detail: string; severity: string; createdAt: Date }>,
@@ -37,7 +38,7 @@ test("ticket return endpoints restore immediately and resolve reviews without re
   const fakePrisma = {
     pack: {
       findMany: async ({ select, where }: Query) => {
-        if (state.pack.status !== "ACTIVE" || state.slot.packId !== state.pack.id) return [];
+        if (state.pack.status !== "ACTIVE" || ![state.slot, state.reassignedSlot].some((slot) => slot.packId === state.pack.id)) return [];
         if (where.currentTicketNumber && state.pack.currentTicketNumber > 5) return [];
         return select?.id && Object.keys(select).length === 1
           ? [{ id: state.pack.id }]
@@ -59,7 +60,7 @@ test("ticket return endpoints restore immediately and resolve reviews without re
       },
       count: async () => {
         assert.equal(insideTransaction, true);
-        return state.pack.status === "ACTIVE" && state.slot.packId === state.pack.id ? 1 : 0;
+        return state.pack.status === "ACTIVE" && [state.slot, state.reassignedSlot].some((slot) => slot.packId === state.pack.id) ? 1 : 0;
       },
       update: async ({ data }: Query) => {
         assert.equal(insideTransaction, true);
@@ -131,18 +132,18 @@ test("ticket return endpoints restore immediately and resolve reviews without re
       findFirst: async ({ where }: Query) => {
         calls.push("slot.read");
         assert.equal(where.storeId, "store");
-        return fail === "missing-slot" ? null : state.slot;
+        if (fail === "missing-slot" && where.slotNumber) return null;
+        const slots = [state.slot, state.reassignedSlot];
+        if (where.packId) return slots.find((slot) => slot.packId === where.packId) ?? null;
+        if (where.slotNumber) return slots.find((slot) => slot.slotNumber === where.slotNumber) ?? null;
+        return state.slot;
       },
       updateMany: async ({ where, data }: Query) => {
         calls.push("slot.write");
-        if (!where.id) {
-          if (state.slot.packId !== where.packId) return { count: 0 };
-          Object.assign(state.slot, data);
-          return { count: 1 };
-        }
-        assert.equal(where.packId, state.slot.packId);
+        const target = [state.slot, state.reassignedSlot].find((slot) => slot.id === where.id) ?? [state.slot, state.reassignedSlot].find((slot) => slot.packId === where.packId);
+        if (!target || target.packId !== where.packId) return { count: 0 };
         if (fail === "slot") return { count: 0 };
-        Object.assign(state.slot, data);
+        Object.assign(target, data);
         return { count: 1 };
       },
     },
@@ -180,6 +181,9 @@ test("ticket return endpoints restore immediately and resolve reviews without re
         if (sql.includes("ticket_barcode = $3")) {
           return state.events.filter((event) => event.ticketBarcode === values[2]);
         }
+        if (sql.includes("ORDER BY scanned_at DESC, id DESC")) {
+          return [...state.events].sort((left, right) => right.scannedAt.getTime() - left.scannedAt.getTime() || right.id.localeCompare(left.id)).map((event) => ({ id: event.id, ticketBarcode: event.ticketBarcode, displayNumber: event.displayNumber ?? null }));
+        }
         if (sql.includes("GROUP BY pack_id")) {
           assert.deepEqual(values, [session?.storeId, "shift"]);
           return state.events.length ? [{ packId: "pack", ticketsSold: state.events.length, ticketValue: state.events.reduce((sum, event) => sum + (event.ticketPrice ?? state.pack.game.price), 0) }] : [];
@@ -202,7 +206,7 @@ test("ticket return endpoints restore immediately and resolve reviews without re
       if (sql.includes("FROM inventory_notifications")) {
         assert.deepEqual(values, ["store"]);
         assert.doesNotMatch(sql, /notification_type\s*=/);
-        return state.notifications;
+        return state.notifications.map((notification) => ({ ...notification, currentDisplayNumber: [state.slot, state.reassignedSlot].find((slot) => slot.packId === notification.packId)?.slotNumber ?? null }));
       }
       if (sql.includes("FROM operational_alert_acknowledgments")) return [];
       if (sql.includes("FROM store_devices") || sql.includes("FROM inventory_activity_logs")) return [];
@@ -210,7 +214,13 @@ test("ticket return endpoints restore immediately and resolve reviews without re
       const unresolved = state.requests.filter((r) => ["PENDING", "RETURNED_PENDING_REVIEW"].includes(r.status));
       if (sql.includes("r.created_at DESC")) {
         assert.deepEqual(values, [session?.role === "OWNER" ? session.userId : session?.storeId]);
-        return unresolved;
+        assert.match(sql, /return_snapshot\.detail AS "returnNotificationDetail"/);
+        assert.match(sql, /return_snapshot\.notification_type = 'TICKET_RETURN_REVIEW'/);
+        assert.match(sql, /return_snapshot\.store_id = r\.store_id/);
+        assert.match(sql, /return_snapshot\.entity_id = r\.id/);
+        assert.match(sql, /return_snapshot\.event_key = 'TICKET_RETURN_REVIEW:' \|\| r\.id/);
+        assert.doesNotMatch(sql, /shift_lines/);
+        return unresolved.map((row) => ({ ...row, returnNotificationDetail: state.notifications.find((notification) => notification.notificationType === "TICKET_RETURN_REVIEW" && notification.entityId === row.id && notification.eventKey === `TICKET_RETURN_REVIEW:${row.id}`)?.detail ?? null }));
       }
       const allowed = sql.includes('stores."ownerUserId"')
         ? values[1] === "owner"
@@ -228,7 +238,7 @@ test("ticket return endpoints restore immediately and resolve reviews without re
       calls.push("execute");
       if (sql.includes("INSERT INTO shift_participants") || sql.includes("INSERT INTO inventory_activity_logs")) return 1;
       if (sql.includes("INSERT INTO live_scan_events")) {
-        state.events.push({ id: String(values[0]), ticketBarcode: String(values[4]), scannedAt: new Date(), clientRequestId: values[5] == null ? null : String(values[5]), scannedById: String(values[6]), terminalId: String(values[7]), loginSessionId: String(values[8]), ticketPrice: Number(values[9]) });
+        state.events.push({ id: String(values[0]), ticketBarcode: String(values[4]), scannedAt: new Date(), clientRequestId: values[5] == null ? null : String(values[5]), scannedById: String(values[6]), terminalId: String(values[7]), loginSessionId: String(values[8]), ticketPrice: Number(values[9]), displayNumber: values[10] == null ? null : String(values[10]) });
         return 1;
       }
       if (sql.includes("INSERT INTO inventory_notifications")) {
@@ -240,12 +250,13 @@ test("ticket return endpoints restore immediately and resolve reviews without re
         } else if (values[2] === "INVENTORY_AUDIT_VARIANCE") {
           state.notifications.push({ id: String(values[0]), entityId: String(values[3]), notificationType: String(values[2]), eventKey: String(values[4]), packId: String(values[5]), title: String(values[6]), detail: String(values[7]), severity: String(values[8]), createdAt: new Date() });
         } else if (sql.includes("'TICKET_RETURN_REVIEW'")) {
-          const batch = sql.includes("ON CONFLICT");
-          state.notifications.push({
-            id: String(values[0]), entityId: String(values[2]), notificationType: "TICKET_RETURN_REVIEW",
-            eventKey: String(values[3]), packId: batch ? null : String(values[4]),
-            title: String(values[batch ? 4 : 5]), detail: String(values[batch ? 5 : 6]), severity: "MEDIUM", createdAt: new Date(),
-          });
+          if (!state.notifications.some((notification) => notification.notificationType === "TICKET_RETURN_REVIEW" && notification.eventKey === String(values[3]))) {
+            state.notifications.push({
+              id: String(values[0]), entityId: String(values[2]), notificationType: "TICKET_RETURN_REVIEW",
+              eventKey: String(values[3]), packId: String(values[4]),
+              title: String(values[5]), detail: String(values[6]), severity: "MEDIUM", createdAt: new Date(),
+            });
+          }
         }
         return 1;
       }
@@ -359,6 +370,7 @@ test("ticket return endpoints restore immediately and resolve reviews without re
       const data = await response.json();
       assert.equal(data.mode, "returned-pending-review");
       assert.equal(data.status, "RETURNED_PENDING_REVIEW");
+      assert.equal(data.displayNumber, "1");
       assert.equal(data.currentTicketNumber, 10);
       assert.equal(data.ticketsSold, 0);
       assert.equal(data.salesAmount, 0);
@@ -384,6 +396,100 @@ test("ticket return endpoints restore immediately and resolve reviews without re
     assert.equal(state.shift.lines[0].salesAmount, 45);
   });
 
+  await context.test("batch return alerts persist one pack-scoped Display snapshot per ticket event", async () => {
+    reset();
+    state.slot.packId = null;
+    state.reassignedSlot.packId = "pack";
+    state.pack.currentTicketNumber = 8;
+    state.shift.lines[0].ticketsSold = 2;
+    state.shift.lines[0].salesAmount = 10;
+    state.events = [
+      { id: "sale-one", ticketBarcode: "barcode-one", scannedAt: new Date("2026-11-09T09:00:00Z"), scannedById: "staff", terminalId: "T1", loginSessionId: "login-session", ticketPrice: 5, displayNumber: "2" },
+      { id: "sale-two", ticketBarcode: "barcode-two", scannedAt: new Date("2026-11-09T09:01:00Z"), scannedById: "staff", terminalId: "T1", loginSessionId: "login-session", ticketPrice: 5, displayNumber: "2" },
+    ];
+    const batch = await POST(request({
+      tickets: [
+        { packId: "pack", shiftId: "shift", saleId: "sale-two", ticketBarcode: "barcode-two" },
+        { packId: "pack", shiftId: "shift", saleId: "sale-one", ticketBarcode: "barcode-one" },
+      ],
+      reason: "Customer declined both",
+    }));
+    assert.equal(batch.status, 200);
+    const result = await batch.json();
+    assert.equal(result.count, 2);
+    assert.equal(state.notifications.length, 2);
+    assert.ok(state.notifications.every((notification) => notification.notificationType === "TICKET_RETURN_REVIEW" && notification.packId === "pack"));
+    assert.equal(new Set(state.notifications.map((notification) => notification.eventKey)).size, 2);
+    assert.ok(state.notifications.every((notification) => notification.detail.includes("Recorded original ticket display number at sale time: Display 2. [RETURN_REQUEST_ORIGINAL_DISPLAY]")));
+    assert.ok(state.notifications.every((notification) => notification.detail.includes("Available for tracking immediately")));
+    assert.equal(state.slot.packId, null, "return does not put a pack back on its stale shift-start slot");
+    assert.equal(state.reassignedSlot.packId, "pack", "return preserves its current pack assignment");
+    assert.equal(new Set(result.returned.map((ticket: { displayNumber: string | null }) => ticket.displayNumber)).size, 1);
+    assert.equal(result.returned[0].displayNumber, "2");
+    session = { ...staff, role: "MANAGER" };
+    const reviews = (await (await GET(new NextRequest("http://localhost/api/tickets/return-requests"))).json()).requests;
+    assert.equal(reviews.length, 2);
+    assert.ok(reviews.every((review: { displayNumber: string | null }) => review.displayNumber === "2"));
+    const response = await operationalAlerts();
+    assert.equal(response.status, 200);
+    const { alerts } = await response.json();
+    const returns = alerts.filter((alert: { type: string }) => alert.type === "TICKET_RETURN_REVIEW");
+    assert.equal(returns.length, 2);
+    assert.ok(returns.every((alert: { displayNumber: string | null }) => alert.displayNumber === "2"));
+    assert.ok(returns.every((alert: { detail: string }) => alert.detail.includes("Recorded original ticket display number at sale time: Display 2.")));
+  });
+
+  await context.test("shift-start A, sale-time B, and later current C retain B through return, manager review, and alerts", async () => {
+    reset();
+    state.slot.packId = null; // The shift line still records Display A (1).
+    state.reassignedSlot.packId = "pack";
+    state.reassignedSlot.slotNumber = "2"; // Pack moved A -> B before the sale.
+    state.events[0].displayNumber = "2"; // Sale event snapshots B.
+    state.reassignedSlot.slotNumber = "3"; // Pack later moves to C; event-time B must remain authoritative.
+
+    const response = await POST(request());
+    assert.equal(response.status, 200);
+    const returned = await response.json();
+    assert.equal(returned.displayNumber, "2", "POST returns event-time B, not shift-line A or current C");
+    assert.equal(state.notifications.length, 1);
+    assert.match(state.notifications[0].detail, /Recorded original ticket display number at sale time: Display 2\. \[RETURN_REQUEST_ORIGINAL_DISPLAY\]/);
+    assert.doesNotMatch(state.notifications[0].detail, /to Display 1/);
+    assert.equal(state.slot.packId, null, "return does not recreate a stale duplicate assignment at A");
+    assert.equal(state.reassignedSlot.packId, "pack", "existing C assignment is preserved");
+
+    session = { ...staff, role: "MANAGER" };
+    const reviewResponse = await GET(new NextRequest("http://localhost/api/tickets/return-requests"));
+    assert.equal(reviewResponse.status, 200);
+    const { requests } = await reviewResponse.json();
+    assert.equal(requests[0].displayNumber, "2", "manager review reads the exact keyed notification marker");
+    assert.equal(requests[0].returnNotificationDetail, undefined, "marker detail is internal and not returned separately");
+
+    const alertResponse = await operationalAlerts();
+    assert.equal(alertResponse.status, 200);
+    const { alerts } = await alertResponse.json();
+    const alert = alerts.find((item: { type: string }) => item.type === "TICKET_RETURN_REVIEW");
+    assert.equal(alert.displayNumber, "2", "saved event-time B wins over current display C");
+    assert.match(alert.detail, /Recorded original ticket display number at sale time: Display 2/);
+  });
+
+  await context.test("missing sale-time display remains null through return review and alerts despite a current assignment", async () => {
+    reset();
+    state.slot.packId = null;
+    state.reassignedSlot.packId = "pack";
+    state.reassignedSlot.slotNumber = "3";
+    state.events[0].displayNumber = null;
+    const response = await POST(request());
+    assert.equal(response.status, 200);
+    const returned = await response.json();
+    assert.equal(returned.displayNumber, null);
+    assert.match(state.notifications[0].detail, /Recorded original ticket display number at sale time: Not available\. \[RETURN_REQUEST_ORIGINAL_DISPLAY\]/);
+    session = { ...staff, role: "MANAGER" };
+    const reviews = (await (await GET(new NextRequest("http://localhost/api/tickets/return-requests"))).json()).requests;
+    assert.equal(reviews[0].displayNumber, null);
+    const alerts = (await (await operationalAlerts()).json()).alerts;
+    assert.equal(alerts.find((alert: { type: string }) => alert.type === "TICKET_RETURN_REVIEW").displayNumber, null);
+  });
+
   await context.test("required return-review notifications appear through the existing manager alerts endpoint", async () => {
     reset();
     const returned = await POST(request());
@@ -395,8 +501,10 @@ test("ticket return endpoints restore immediately and resolve reviews without re
     const { alerts } = await response.json();
     assert.equal(alerts.length, 1, JSON.stringify(alerts));
     assert.equal(alerts[0].entityId, id);
+    assert.equal(alerts[0].displayNumber, "1");
     assert.equal(alerts[0].title, "Returned ticket needs manager review");
     assert.match(alerts[0].detail, /Available for tracking immediately/);
+    assert.match(state.notifications[0].detail, /Recorded original ticket display number at sale time: Display 1\. \[RETURN_REQUEST_ORIGINAL_DISPLAY\]/);
     assert.match(alerts[0].detail, /Reason: Customer declined/);
     assert.deepEqual(filterAndSortAlerts(alerts, "ALL", "SEVERITY"), alerts);
   });
@@ -422,7 +530,7 @@ test("ticket return endpoints restore immediately and resolve reviews without re
       if (scenario === "negative-count") state.pack.currentTicketNumber = -1;
       if (scenario === "inactive") state.pack.status = "BACK_STOCK";
       if (scenario === "occupied") state.slot.packId = "other-pack";
-      if (scenario === "missing-slot") fail = scenario;
+      if (scenario === "missing-slot") { fail = scenario; state.slot.packId = null; state.reassignedSlot.packId = null; }
       const overrides = scenario === "foreign-pack" ? { packId: "foreign" } : scenario === "foreign-shift" ? { shiftId: "foreign" } : scenario === "wrong-barcode" ? { ticketBarcode: "older" } : {};
       const response = await POST(request(overrides));
       const expectedStatus = scenario === "foreign-shift" ? 403 : scenario.startsWith("foreign-") ? 404 : 409;
@@ -446,6 +554,7 @@ test("ticket return endpoints restore immediately and resolve reviews without re
     subcontext.mock.method(console, "error", () => {});
     for (const failure of ["pack", "event", "slot", "serialization", "notification"]) {
       reset(); fail = failure;
+      if (failure === "slot") state.slot.packId = null;
       const before = structuredClone(state);
       const response = await POST(request());
       assert.equal(response.status, failure === "notification" ? 500 : 409, failure);
@@ -457,14 +566,15 @@ test("ticket return endpoints restore immediately and resolve reviews without re
     const record = {
       id: "return", storeId: "store", shiftId: "shift", packId: "pack", ticketBarcode: "barcode",
       reason: "Customer declined", requestedByName: "Staff", createdAt: "2026-10-14T12:00:00Z",
-      packNumber: "0001", gameName: "Game", gameNumber: "1",
+      packNumber: "0001", gameName: "Game", gameNumber: "1", displayNumber: null,
     };
     const document = buildTicketReturnRequestsDocument([
       { ...record, status: "RETURNED_PENDING_REVIEW" },
       { ...record, id: "legacy", status: "PENDING" },
     ]);
-    assert.equal(document.sections[0].rows[0][8], "Already returned; review only. Reason: Customer declined");
-    assert.equal(document.sections[0].rows[1][8], "Customer declined");
+    assert.equal(document.sections[0].rows[0][9], "Already returned; review only. Reason: Customer declined");
+    assert.equal(document.sections[0].rows[1][9], "Customer declined");
+    assert.equal(document.sections[0].rows[0][7], "Not available");
     assert.match(String(document.metadata?.[0].value), /reviews do not change inventory or ticket tracking/);
   });
 
@@ -472,11 +582,17 @@ test("ticket return endpoints restore immediately and resolve reviews without re
     reset(); session = { ...staff, role: "MANAGER" };
     state.requests = [
       { id: "new", storeId: "store", shiftId: "shift", packId: "pack", status: "RETURNED_PENDING_REVIEW" },
-      { id: "legacy", storeId: "store", shiftId: "shift", packId: "pack", status: "PENDING" },
+      { id: "legacy", storeId: "store", shiftId: "shift", packId: "historic-pack", status: "PENDING" },
     ];
-    assert.equal((await (await GET(new NextRequest("http://localhost/api/tickets/return-requests"))).json()).requests.length, 2);
+    const storeRequests = (await (await GET(new NextRequest("http://localhost/api/tickets/return-requests"))).json()).requests;
+    assert.equal(storeRequests.length, 2);
+    assert.equal(storeRequests[0].displayNumber, null, "return display must come only from exact saved snapshot");
+    assert.equal(storeRequests[1].displayNumber, null);
     session = { ...staff, role: "OWNER", userId: "owner" };
-    assert.equal((await (await GET(new NextRequest("http://localhost/api/tickets/return-requests"))).json()).requests.length, 2);
+    const ownerRequests = (await (await GET(new NextRequest("http://localhost/api/tickets/return-requests"))).json()).requests;
+    assert.equal(ownerRequests.length, 2);
+    assert.equal(ownerRequests[0].displayNumber, null, "owner view also ignores shift-line display");
+    assert.equal(ownerRequests[1].displayNumber, null);
   });
 
   await context.test("approve/deny reviews never touch inventory or sales even after resale or shift close", async () => {

@@ -156,16 +156,22 @@ test("return request document uses shift, terminal, Pack # and barcode instead o
     id: "request-1", storeId: "store-1", shiftId: "shift-full-id", packId: "pack-full-id",
     packNumber: "000123", gameName: "Cash", gameNumber: "004", ticketBarcode: "00000009",
     reason: "Return requested under cmvr8k2g40001abc123def456", requestedByName: "Employee", createdAt: "2026-10-14T12:00:00Z", status: "PENDING",
-    storeName: "Central", terminalId: "T2", shiftNumber: 1,
+    storeName: "Central", terminalId: "T2", shiftNumber: 1, displayNumber: "08",
   }]);
   assert.deepEqual(document.sections[0].rows[0], [
-    "PENDING", "Central", "T2", "Shift 1", "000123", "Cash", "004", "00000009", "Return requested under related record",
+    "PENDING", "Central", "T2", "Shift 1", "000123", "Cash", "004", "08", "00000009", "Return requested under related record",
     "Employee", "Oct 14, 2026, 7:00 AM",
   ]);
   assert.ok(document.sections[0].columns.includes("Pack #"));
   assert.ok(!document.sections[0].columns.includes("Pack serial"));
   assert.doesNotMatch(JSON.stringify(document), /shift-full-id|pack-full-id|store-1|request-1|cmvr8k2g40001abc123def456/);
   assertTableWidths(document);
+  const missingDisplay = buildTicketReturnRequestsDocument([{
+    id: "request-2", storeId: "store-1", shiftId: "shift-2", packId: "pack-2", packNumber: null,
+    gameName: "Cash", gameNumber: "004", ticketBarcode: null, reason: null, requestedByName: null,
+    createdAt: "2026-10-14T12:00:00Z", displayNumber: null,
+  }]);
+  assert.equal(missingDisplay.sections[0].rows[0][7], "Not available");
 });
 
 test("shipment override document retains evidence without a database notification ID", () => {

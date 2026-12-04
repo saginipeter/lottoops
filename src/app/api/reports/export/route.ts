@@ -218,7 +218,7 @@ export async function GET(req: NextRequest) {
       include: { game: { select: { name: true, gameNumber: true, price: true } } },
       orderBy: { receivedAt: "desc" },
     });
-    const headers = ["Serial #", "Game #", "Game Name", "Status", "Ticket Price ($)", "Qty", "Cost ($)", "Retail Value ($)", "Received At"];
+    const headers = ["Serial #", "Game #", "Game Name", "Status", "Ticket Price ($)", "Qty", "Cost ($)", "Retail Value ($)", "Received At", "Activation Date/Timestamp"];
 
     const rows = (packs as any[]).map((p) => [
       p.serialNumber, p.game.gameNumber, p.game.name, p.status,
@@ -227,8 +227,9 @@ export async function GET(req: NextRequest) {
       Number(p.cost).toFixed(2),
       Number(p.retailValue).toFixed(2),
       formatReportTimestamp(p.receivedAt),
+      p.activatedAt ? formatReportTimestamp(p.activatedAt) : "Not activated",
     ]);
-    rows.push(["", "", `Total packs: ${packs.length}`, "", "", "", "", "", ""]);
+    rows.push(["", "", `Total packs: ${packs.length}`, "", "", "", "", "", "", ""]);
     csv = buildCSV(headers, rows);
     filename = `inventory_${fromDate.toISOString().slice(0, 10)}_${toDate.toISOString().slice(0, 10)}.csv`;
   } else if (type === "activity") {

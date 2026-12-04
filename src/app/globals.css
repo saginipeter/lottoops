@@ -260,6 +260,59 @@ body {
   scrollbar-color: var(--color-sidebar-line) transparent;
 }
 
+/* Operator instructions are intentionally more prominent than descriptive copy. */
+.inline-guidance {
+  border-color: #7dd3fc;
+  border-left-width: 4px;
+  background: #f0f9ff;
+  color: #075985;
+}
+
+.inline-guidance__title {
+  color: #075985;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.inline-guidance__body {
+  margin-top: 0.25rem;
+  color: #075985;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.operator-guidance {
+  border: 1px solid #7dd3fc;
+  border-left-width: 4px;
+  background: #f0f9ff;
+  color: #075985;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.operator-guidance-hint {
+  color: #075985;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.operator-guidance-inverse {
+  color: #ffffff;
+}
+
+.operator-guidance-list {
+  color: #075985;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
 @media (pointer: coarse) {
   .dashboard-shell {
     font-size: 14px;

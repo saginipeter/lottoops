@@ -14,7 +14,7 @@ export function InlineGuidance({ title, children, className }: InlineGuidancePro
       role="note"
       aria-label={`${title} instructions`}
       className={cn(
-        "mb-4 flex items-start gap-3 border border-slate-200 bg-white p-4 shadow-sm sm:p-5",
+        "inline-guidance mb-4 flex items-start gap-3 border p-4 shadow-sm sm:p-5",
         className,
       )}
     >
@@ -22,8 +22,8 @@ export function InlineGuidance({ title, children, className }: InlineGuidancePro
         <Info size={17} aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#087da8]">{title}</p>
-        <p className="mt-1 text-sm font-semibold leading-6 text-slate-700">{children}</p>
+        <p className="inline-guidance__title">{title}</p>
+        <p className="inline-guidance__body">{children}</p>
       </div>
     </div>
   );

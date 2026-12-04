@@ -3,6 +3,7 @@ import { LotteryPos } from "@/components/pos/lottery-pos";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getEligibleTicketTrackingShift } from "@/lib/ticket-tracking-eligibility";
+import Link from "next/link";
 
 export default async function PosPage({ searchParams }: { searchParams?: Promise<{ shiftId?: string; terminal?: string }> }) {
   const session = await getSession();
@@ -45,15 +46,25 @@ export default async function PosPage({ searchParams }: { searchParams?: Promise
   }
 
   if (!shiftId || !terminalId) redirect("/shifts");
-  return <LotteryPos
-    storeId={session.storeId}
-    operatorId={session.userId}
-    loginSessionId={session.loginSessionId ?? "legacy-session"}
-    employeeName={session.name}
-    storeName={session.storeName ?? "LottoOps Store"}
-    terminalId={terminalId}
-    shiftId={shiftId}
-    shiftNumber={shiftNumber}
-    openingAuditComplete={openingAuditComplete}
-  />;
+  return <>
+    <div className="mx-auto flex max-w-[1240px] justify-end px-4 pt-3 sm:px-8">
+      <Link
+        href={`/shifts?terminal=${encodeURIComponent(terminalId)}&shiftId=${encodeURIComponent(shiftId)}&step=ending`}
+        className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#b42318] px-5 text-base font-black text-white shadow-md transition-colors hover:bg-[#8f1d15]"
+      >
+        Close Shift
+      </Link>
+    </div>
+    <LotteryPos
+      storeId={session.storeId}
+      operatorId={session.userId}
+      loginSessionId={session.loginSessionId ?? "legacy-session"}
+      employeeName={session.name}
+      storeName={session.storeName ?? "LottoOps Store"}
+      terminalId={terminalId}
+      shiftId={shiftId}
+      shiftNumber={shiftNumber}
+      openingAuditComplete={openingAuditComplete}
+    />
+  </>;
 }

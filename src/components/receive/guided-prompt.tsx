@@ -77,9 +77,9 @@ export function GuidedPrompt({
             <X size={15} />
           </Button>
         </div>
-        <p id="receiving-guide-instruction" className="mt-2 text-xs leading-5 text-text-secondary">{instruction}</p>
+        <p id="receiving-guide-instruction" className="operator-guidance mt-3 p-3">{instruction}</p>
         <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="text-[10px] text-text-tertiary">Press Enter or select OK</span>
+          <span className="operator-guidance-hint">Press Enter or select OK</span>
           <Button type="button" size="sm" onClick={() => { void acknowledge(); }} disabled={actionDisabled || advancing}>
             {advancing ? "Please wait…" : actionLabel}
           </Button>

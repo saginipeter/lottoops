@@ -15,7 +15,7 @@ export function AlertsCenter({ returns, shipments, discrepancies, tickets }: {
       <select id="alerts-center-category" value={category} onChange={(event) => setCategory(event.target.value as AlertCategory)} className="min-h-11 border border-border bg-surface px-3 text-sm text-text">
         {alertCategories.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
       </select>
-      <p className="text-xs text-text-secondary">Choose a category to focus the entire alert queue.</p>
+      <p className="operator-guidance-hint">Choose a category to focus the entire alert queue.</p>
     </div>
     <div hidden={!visible("RETURN")}>{returns}</div>
     <div hidden={!visible("SHIPMENT")}>{shipments}</div>

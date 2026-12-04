@@ -52,7 +52,7 @@ export default function DisplaySlotCard({
           </span>
         </div>
         <div className="mt-4 text-center">
-          <p className="mb-3 text-xs text-text-secondary">Ready for assignment</p>
+          <p className="operator-guidance-hint mb-3">Ready for assignment. Assign a back-stock or unassigned active pack to this display.</p>
           {canManageDisplay && <AssignPackDialog slotId={slot.id} />}
         </div>
       </div>
@@ -93,9 +93,13 @@ export default function DisplaySlotCard({
       </div>
 
       <div className="mt-3">
-        <p className="font-semibold text-text">{slot.pack.game.name}</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">Game Name</p>
+        <p className="mt-1 text-xl font-bold text-text">{slot.pack.game.name}</p>
         <p className="text-xs text-text-secondary">Game {slot.pack.gameNumber ?? "N/A"}</p>
-        <p className="text-xs text-text-secondary">Pack {slot.pack.packNumber ?? "N/A"}</p>
+        <p className="mt-1 flex items-baseline gap-1.5 text-text">
+          <span className="text-xs font-semibold text-text-secondary">Pack Number</span>
+          <span className="font-mono text-lg font-bold">{slot.pack.packNumber ?? "N/A"}</span>
+        </p>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">

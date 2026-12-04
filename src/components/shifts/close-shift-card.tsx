@@ -89,7 +89,7 @@ export default function CloseShiftCard({
               Close Shift
             </h2>
 
-            <p className="text-gray-500">
+                <p className="operator-guidance mt-2 p-3">
               Enter the ending ticket number for every
               active display pack before closing today's
               shift.

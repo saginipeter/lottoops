@@ -26,7 +26,7 @@ export function OnboardingChecklist({ isOwner }: OnboardingChecklistProps) {
       <Panel className="border-accent/30 bg-surface-soft p-5">
         <p className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">Guided setup</p>
         <h2 className="mt-1 text-xl font-semibold text-text">Get your store ready for daily operations</h2>
-        <p className="mt-2 max-w-2xl text-sm text-text-secondary">Work through these steps in order. Each link opens the real setup surface so your configuration is saved immediately.</p>
+        <p className="operator-guidance-hint mt-2 max-w-2xl">Work through these steps in order. Each link opens the real setup surface so your configuration is saved immediately.</p>
       </Panel>
       <div className="grid gap-3 sm:grid-cols-2">
         {visibleSteps.map((step, index) => (
@@ -34,7 +34,7 @@ export function OnboardingChecklist({ isOwner }: OnboardingChecklistProps) {
             <Panel className="h-full p-4 transition-colors group-hover:border-accent/60">
               <div className="flex items-start gap-3">
                 <div className="mt-0.5 text-text-tertiary"><Circle size={20} /></div>
-                <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">Step {index + 1}</p><h3 className="mt-1 font-semibold text-text">{step.title}</h3><p className="mt-1 text-sm text-text-secondary">{step.description}</p></div>
+                <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">Step {index + 1}</p><h3 className="mt-1 font-semibold text-text">{step.title}</h3><p className="operator-guidance-hint mt-1">{step.description}</p></div>
                 <ArrowRight size={17} className="mt-1 shrink-0 text-text-tertiary transition-transform group-hover:translate-x-1 group-hover:text-accent" />
               </div>
             </Panel>

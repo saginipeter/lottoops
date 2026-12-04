@@ -79,7 +79,7 @@ export function InvoiceStep({ shipment, setShipment, nextStep, onCancel }: Invoi
     <Panel className="p-4 sm:p-5">
       <div className="mb-4 border-b border-border pb-3">
         <h2 className="text-lg font-semibold text-text">Shipment details</h2>
-        <p className="mt-1 text-xs text-text-secondary">Enter the shipment information and attach both required photos.</p>
+        <p className="operator-guidance-hint mt-2">Enter the shipment information and attach both required photos.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Invoice tracking number" icon={<FileText size={15} />} required missing={attemptedContinue && missing.invoiceNumber}>
@@ -130,7 +130,7 @@ function Field({ label, icon, hint, required = false, missing = false, children 
     </span>
     {children}
     {missing && <span className="mt-1 block text-[10px] font-semibold text-red-700">Required — please complete this entry.</span>}
-    {hint && <span className="mt-1 block text-[10px] text-text-tertiary">{hint}</span>}
+    {hint && <span className="operator-guidance-hint mt-1 block">{hint}</span>}
   </label>;
 }
 

@@ -23,6 +23,7 @@ interface ReturnRequest {
   packNumber: string | null;
   gameName: string;
   gameNumber: string;
+  displayNumber: string | null;
 }
 
 function formatRelativeTime(createdAt: string): string {
@@ -156,6 +157,9 @@ export function TicketReturnRequestsPanel({
 
               <p className="text-sm font-semibold text-text break-words">
                 {request.gameName} · Game #{request.gameNumber} · Pack #{request.packNumber ?? "not recorded"}
+              </p>
+              <p className="mt-1 text-sm font-bold text-[#075985]">
+                Display {request.displayNumber ?? "Not available"}
               </p>
               {request.reason && (
                 <p className="mt-1 text-sm text-text break-words">Reason: {readableReportText(request.reason)}</p>

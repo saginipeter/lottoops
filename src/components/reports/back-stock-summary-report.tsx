@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { ReportActions } from "@/components/reports/report-actions";
 import { buildBackStockSummaryDocument, type BackStockSummary } from "@/lib/back-stock-report";
+import { formatReportTimestamp } from "@/lib/report-timestamp";
 
-const EMPTY_SUMMARY: BackStockSummary = { generatedAt: "", totalPackQuantity: 0, totalRetailValue: 0, costPayout95: 0 };
+const EMPTY_SUMMARY: BackStockSummary = { generatedAt: "", totalPackQuantity: 0, totalRetailValue: 0, costPayout95: 0, packs: [] };
 const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
 
 export function BackStockSummaryReport() {
@@ -27,6 +28,7 @@ export function BackStockSummaryReport() {
         totalPackQuantity: Number(data.totalPackQuantity ?? 0),
         totalRetailValue: Number(data.totalRetailValue ?? 0),
         costPayout95: Number(data.costPayout95 ?? 0),
+        packs: Array.isArray(data.packs) ? data.packs : [],
       });
     } catch (reason) {
       if (signal?.aborted) return;
@@ -61,6 +63,19 @@ export function BackStockSummaryReport() {
         <SummaryCard label="Cost Payout (95%)" value={money(summary.costPayout95)} />
       </div>
       <div className="mt-4"><ReportActions document={reportDocument} disabled={!!error} /></div>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[900px] text-sm">
+          <thead><tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary">
+            <th className="py-2 pr-3">Game</th><th className="py-2 pr-3">Game #</th><th className="py-2 pr-3">Pack #</th><th className="py-2 pr-3">Serial</th>
+            <th className="py-2 pr-3">Receiving Date</th><th className="py-2 pr-3">Activation Date/Timestamp</th><th className="py-2 pr-3 text-right">Qty</th><th className="py-2 text-right">Retail Value</th>
+          </tr></thead>
+          <tbody>{(summary.packs ?? []).length === 0 ? <tr><td colSpan={8} className="py-6 text-center text-text-secondary">No packs are currently in back stock.</td></tr> : summary.packs?.map((pack) => <tr key={pack.serialNumber} className="border-b border-border last:border-0">
+            <td className="py-2.5 pr-3">{pack.gameName}</td><td className="py-2.5 pr-3">{pack.gameNumber}</td><td className="py-2.5 pr-3">{pack.packNumber ?? "—"}</td><td className="py-2.5 pr-3">{pack.serialNumber}</td>
+            <td className="py-2.5 pr-3">{formatReportTimestamp(pack.receivedAt)}</td><td className="py-2.5 pr-3">{pack.activatedAt ? formatReportTimestamp(pack.activatedAt) : "Not activated"}</td>
+            <td className="py-2.5 pr-3 text-right">{pack.ticketQuantity ?? 0}</td><td className="py-2.5 text-right">{money(Number(pack.retailValue ?? 0))}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
     </>}
   </Panel>;
 }

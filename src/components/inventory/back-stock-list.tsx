@@ -189,7 +189,52 @@ export function BackStockList({ packs, slots, canManageBackstock }: BackStockLis
               </button>
               {canManageBackstock && group.shipmentId && <Button size="sm" variant="outline" onClick={() => openEditInvoiceModal(group)}><SquarePen size={14} /> Correct Invoice</Button>}
             </div>
-            {!collapsed && <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">{group.packs.map((pack) => <article key={pack.id} className="border border-border bg-white p-4 shadow-[0_2px_0_rgba(23,35,63,0.08)]"><div className="flex items-start justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">Game</p><p className="mt-1 text-xl font-bold text-text">{pack.game.gameNumber}</p></div><span className="bg-yellow-100 px-2 py-1 text-[10px] font-bold text-yellow-700">BACK STOCK</span></div><p className="mt-3 break-all font-mono text-xs text-text-secondary">{pack.serialNumber}</p><div className="mt-4 grid grid-cols-2 gap-2 text-sm"><div className="border border-border bg-surface-soft p-2"><p className="text-[10px] text-text-tertiary">Price</p><p className="font-bold text-text">${Number(pack.ticketPrice ?? pack.game.price).toFixed(2)}</p></div><div className="border border-border bg-surface-soft p-2"><p className="text-[10px] text-text-tertiary">Tickets</p><p className="font-bold text-text">{pack.ticketQuantity ?? pack.game.ticketsPerPack}</p></div></div><p className="mt-3 text-[11px] text-text-tertiary">Received {new Date(pack.receivedAt).toLocaleDateString()}</p>{canManageBackstock && <div className="mt-4 grid grid-cols-2 gap-2"><Button className="min-h-11" onClick={() => openActivateModal(pack)}><PlayCircle size={15} /> Activate</Button><Button variant="destructive" className="min-h-11" onClick={() => openRemoveModal(pack)}><Trash2 size={15} /> Remove</Button></div>}</article>)}</div>}
+            {!collapsed && (
+              <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">
+                {group.packs.map((pack) => (
+                  <article key={pack.id} className="border border-border bg-white p-4 shadow-[0_2px_0_rgba(23,35,63,0.08)]">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">Game</p>
+                        <p className="mt-1 text-xl font-bold text-text">{pack.game.gameNumber}</p>
+                      </div>
+                      <span className="bg-yellow-100 px-2 py-1 text-[10px] font-bold text-yellow-700">BACK STOCK</span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="border border-border bg-surface-soft p-2">
+                        <p className="text-xs font-semibold text-text-secondary">Pack Number</p>
+                        <p className="mt-1 break-all font-mono text-2xl font-bold text-text">{pack.packNumber ?? "N/A"}</p>
+                      </div>
+                      <div className="border border-border bg-surface-soft p-2">
+                        <p className="text-xs font-semibold text-text-secondary">Receive Date</p>
+                        <p className="mt-1 text-lg font-bold text-text">{new Date(pack.receivedAt).toLocaleDateString()}</p>
+                      </div>
+                    </div>
+                    <p className="mt-3 break-all font-mono text-xs text-text-secondary">Serial {pack.serialNumber}</p>
+                    <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+                      <div className="border border-border bg-surface-soft p-2">
+                        <p className="text-[10px] text-text-tertiary">Price</p>
+                        <p className="font-bold text-text">${Number(pack.ticketPrice ?? pack.game.price).toFixed(2)}</p>
+                      </div>
+                      <div className="border border-border bg-surface-soft p-2">
+                        <p className="text-[10px] text-text-tertiary">Tickets</p>
+                        <p className="font-bold text-text">{pack.ticketQuantity ?? pack.game.ticketsPerPack}</p>
+                      </div>
+                    </div>
+                    {canManageBackstock && (
+                      <div className="mt-4 grid grid-cols-2 gap-2">
+                        <Button size="sm" className="min-h-8 px-2 py-1 text-xs" onClick={() => openActivateModal(pack)}>
+                          <PlayCircle size={13} /> Activate
+                        </Button>
+                        <Button variant="destructive" className="min-h-11" onClick={() => openRemoveModal(pack)}>
+                          <Trash2 size={15} /> Remove
+                        </Button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
           </section>;
         })}</div>}
       </div>

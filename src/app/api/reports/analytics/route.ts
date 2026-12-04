@@ -3,8 +3,10 @@ import { getApiSession } from "@/lib/api-session";
 import { canAccessReports } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { parseReportDateRange } from "@/lib/report-date-range";
+import { orderLifecycleGamesBySales } from "@/lib/report-lifecycle-sales";
 
 interface PackAnalyticsRow {
+  id: string;
   status: string;
   receivedAt: Date;
   activatedAt: Date | null;
@@ -32,6 +34,7 @@ export async function GET(req: NextRequest) {
     const packs = await prisma.pack.findMany({
       where: { storeId: session.storeId, receivedAt: { gte: range.fromDate, lte: range.toDate } },
       select: {
+        id: true,
         status: true,
         receivedAt: true,
         activatedAt: true,
@@ -51,6 +54,17 @@ export async function GET(req: NextRequest) {
     const completed = packs.filter((pack) => pack.activatedAt && pack.completedAt);
     const receiptToActivation = activated.map((pack) => daysBetween(pack.receivedAt, pack.activatedAt!));
     const activationToCompletion = completed.map((pack) => daysBetween(pack.activatedAt!, pack.completedAt!));
+    const salesRows = packs.length > 0
+      ? await prisma.shiftLine.findMany({
+          where: { packId: { in: packs.map((pack) => pack.id) }, shift: { storeId: session.storeId } },
+          select: { packId: true, ticketsSold: true },
+        }) as Array<{ packId: string; ticketsSold: number | null }>
+      : [];
+    const salesByPack = new Map<string, number>();
+    for (const line of salesRows) {
+      const sold = Number(line.ticketsSold ?? 0);
+      salesByPack.set(line.packId, (salesByPack.get(line.packId) ?? 0) + (Number.isFinite(sold) ? Math.max(sold, 0) : 0));
+    }
     const aging = packs
       .filter((pack) => pack.status === "BACK_STOCK" || pack.status === "ACTIVE")
       .map((pack) => ({
@@ -64,7 +78,7 @@ export async function GET(req: NextRequest) {
       const key = pack.game.gameNumber;
       const current = gameMap.get(key) ?? { gameNumber: key, game: pack.game.name, packs: 0, tickets: 0, value: 0 };
       current.packs += 1;
-      current.tickets += Math.max(Number(pack.ticketQuantity ?? 0) - Number(pack.currentTicketNumber ?? 0), 0);
+      current.tickets += salesByPack.get(pack.id) ?? 0;
       current.value += Number(pack.retailValue ?? 0);
       gameMap.set(key, current);
     }
@@ -80,7 +94,7 @@ export async function GET(req: NextRequest) {
         activeOver30Days: aging.filter((row) => row.status === "ACTIVE" && row.ageDays >= 30).length,
         reassignedPacks: packs.filter((pack) => pack.activeRemovalReason === "REASSIGNED").length,
       },
-      games: Array.from(gameMap.values()).sort((a, b) => b.tickets - a.tickets).slice(0, 25),
+      games: orderLifecycleGamesBySales(Array.from(gameMap.values())).slice(0, 25),
     });
   } catch (error) {
     console.error("[GET /api/reports/analytics]", error);

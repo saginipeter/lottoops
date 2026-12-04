@@ -1,12 +1,29 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/get-session";
 import { prisma } from "@/lib/prisma";
 import { Header } from "@/components/layout/header";
 import { ReturnedTicketsList } from "@/components/inventory/returned-tickets-list";
-import { Button } from "@/components/ui/button";
 import { PageToolbar } from "@/components/ui/page-toolbar";
 import { StatusBar } from "@/components/ui/status-bar";
+import { resolveTicketReturnDisplayNumber } from "@/lib/ticket-return";
+import { BackButton } from "@/components/layout/back-button";
+
+type ReturnedPackRecord = {
+  id: string;
+  serialNumber: string;
+  gameNumber: string | null;
+  packNumber: string | null;
+  status: string;
+  activeRemovalReason: string | null;
+  activeRemovalReasonText: string | null;
+  activeRemovalReasonAt: Date | null;
+  removalReason: string | null;
+  removalReasonText: string | null;
+  removalReasonAt: Date | null;
+  game: { name: string };
+  slot: { slotNumber: string } | null;
+  shiftLines: Array<{ slotNumber: string }>;
+};
 
 export default async function ReturnedTicketsPage() {
   const session = await getSession();
@@ -20,8 +37,19 @@ export default async function ReturnedTicketsPage() {
     orderBy: [{ activeRemovalReasonAt: "desc" }, { removalReasonAt: "desc" }],
     include: {
       game: { select: { name: true } },
+      slot: { select: { slotNumber: true } },
+      shiftLines: {
+        where: { shift: { storeId: session.storeId } },
+        orderBy: { shift: { openedAt: "desc" } },
+        take: 1,
+        select: { slotNumber: true },
+      },
     },
   });
+  const returnedPacks = (packs as ReturnedPackRecord[]).map((pack) => ({
+    ...pack,
+    displayNumber: resolveTicketReturnDisplayNumber(pack.slot?.slotNumber, pack.shiftLines[0]?.slotNumber),
+  }));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -29,24 +57,22 @@ export default async function ReturnedTicketsPage() {
         title="Returned Tickets"
         subtitle="Removed packs from display and back stock"
         actions={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/inventory">Back to Back Stock</Link>
-          </Button>
+          <BackButton fallback="/inventory/back-stock" className="min-h-9 border-border bg-surface px-3 text-xs text-text hover:bg-surface-soft focus-visible:outline-accent" />
         }
       />
 
       <PageToolbar
         left={<span className="text-xs text-text-secondary">Compliance and exception tracking</span>}
         center={<span>Ctrl+F Search | Ctrl+P Print</span>}
-        right={<span className="text-xs text-text-tertiary">Returned Packs: {packs.length}</span>}
+        right={<span className="text-xs text-text-tertiary">Returned Packs: {returnedPacks.length}</span>}
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-        <ReturnedTicketsList packs={packs} />
+        <ReturnedTicketsList packs={returnedPacks} />
       </div>
 
       <StatusBar
-        left={<span>Total Returned: {packs.length}</span>}
+        left={<span>Total Returned: {returnedPacks.length}</span>}
         center={<span>Track removal reasons and audit history</span>}
         right={<span>Store scoped records</span>}
       />

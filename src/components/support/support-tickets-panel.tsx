@@ -102,7 +102,7 @@ export function SupportTicketsPanel() {
           {visibleArticles.map((article) => (
             <details key={article.title} className="rounded-md border border-border bg-surface-soft p-3">
               <summary className="cursor-pointer text-sm font-semibold text-text">{article.title}<span className="ml-2 text-[10px] uppercase tracking-wide text-text-tertiary">{article.category}</span></summary>
-              <p className="mt-2 text-sm leading-6 text-text-secondary">{article.body}</p>
+              <p className="operator-guidance-hint mt-2">{article.body}</p>
             </details>
           ))}
           {visibleArticles.length === 0 && <p className="text-sm text-text-secondary">No help articles match your search.</p>}

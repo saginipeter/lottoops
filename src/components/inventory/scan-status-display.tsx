@@ -140,7 +140,7 @@ export function ScanStatusDisplay({
         ) : (
           <div className="rounded-lg bg-gray-50 border border-dashed border-gray-300 p-8 text-center">
             <p className="text-sm text-gray-600">No active packs available</p>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="operator-guidance-hint mt-2">
               Activate a pack from backstock to begin
             </p>
           </div>

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { BackButton } from "@/components/layout/back-button";
 
 interface ConsoleTopBarProps {
   user: {
@@ -15,7 +16,6 @@ interface ConsoleTopBarProps {
 
 export function ConsoleTopBar({ user }: ConsoleTopBarProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const onDashboard = pathname === "/";
 
   return (
@@ -30,11 +30,7 @@ export function ConsoleTopBar({ user }: ConsoleTopBarProps) {
         <div className="hidden text-center text-[10px] md:block"><p className="text-white/70">Store</p><p className="max-w-32 truncate font-black">{user.storeName}</p></div>
         {onDashboard ? (
           <LogoutButton label="Sign out" className="inline-flex min-h-11 w-auto items-center gap-2 px-4 text-sm font-black" />
-        ) : (
-          <button type="button" onClick={() => router.push("/")} className="inline-flex min-h-11 items-center gap-2 border-2 border-white/40 bg-white/10 px-4 text-sm font-black text-white hover:bg-white/20" aria-label="Back to Dashboard">
-            Back to Dashboard
-          </button>
-        )}
+        ) : <BackButton fallback={user.role === "EMPLOYEE" ? "/employee" : user.role === "PLATFORM_ADMIN" ? "/platform-admin" : "/"} />}
       </div>
     </header>
   );

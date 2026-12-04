@@ -1,9 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 
 import { Header } from "@/components/layout/header";
-import { Button } from "@/components/ui/button";
 import { PageToolbar } from "@/components/ui/page-toolbar";
 import { StatusBar } from "@/components/ui/status-bar";
 import { PackDetailsCard } from "@/components/inventory/pack-details-card";
@@ -11,6 +9,7 @@ import { ShipmentCard } from "@/components/inventory/shipment-card";
 import { PackStatsCard } from "@/components/inventory/pack-stats-card";
 import { PackActions } from "@/components/inventory/pack-actions";
 import { ScanTimeline } from "@/components/inventory/scan-timeline";
+import { BackButton } from "@/components/layout/back-button";
 
 interface Props {
   params: Promise<{
@@ -57,9 +56,7 @@ export default async function PackDetailsPage({
         title={`Pack ${pack.packNumber}`}
         subtitle={pack.game.name}
         actions={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/inventory">Back to Inventory</Link>
-          </Button>
+          <BackButton fallback="/inventory/back-stock" className="min-h-9 border-border bg-surface px-3 text-xs text-text hover:bg-surface-soft focus-visible:outline-accent" />
         }
       />
 

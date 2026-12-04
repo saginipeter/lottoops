@@ -27,6 +27,8 @@ export interface InventoryReportRow {
   retailValue: string | number;
   removalReason?: string | null;
   activeRemovalReason?: string | null;
+  receivedAt?: string | Date;
+  activatedAt?: string | Date | null;
   game: { name: string };
   slot?: { slotNumber: string } | null;
 }
@@ -100,14 +102,16 @@ export function createInventoryStatusReportDocument(rows: InventoryReportRow[], 
       { title: "Filtered status counts", columns: ["Status", "Packs"], rows: Object.entries(counts).map(([status, count]) => [status.replaceAll("_", " "), count]), totals: ["Total packs", rows.length] },
       {
         title: "Pack details",
-        columns: ["Status", "Game", "Display #", "Pack #", "Serial", "Qty", "Retail value", "Reason"],
+        columns: ["Status", "Game", "Display #", "Pack #", "Serial", "Qty", "Retail value", "Receiving Date", "Activation Date/Timestamp", "Reason"],
         rows: rows.map((row) => [
           row.status.replaceAll("_", " "), `${row.game.name} #${row.gameNumber ?? "—"}`,
           row.slot?.slotNumber ?? "—", row.packNumber ?? "—", row.serialNumber,
           row.ticketQuantity ?? 0, `$${Number(row.retailValue).toFixed(2)}`,
+          row.receivedAt ? formatReportTimestamp(row.receivedAt) : "Not recorded",
+          row.activatedAt ? formatReportTimestamp(row.activatedAt) : "Not activated",
           row.activeRemovalReason ?? row.removalReason ?? "—",
         ]),
-        totals: ["", `Total packs: ${rows.length}`, "", "", "", "", "", ""],
+        totals: ["", `Total packs: ${rows.length}`, "", "", "", "", "", "", "", ""],
       },
     ],
     notes: ["Includes the loaded packs matching the selected status and search (up to 1,000 packs)."],

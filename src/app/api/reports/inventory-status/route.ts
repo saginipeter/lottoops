@@ -35,7 +35,19 @@ export async function GET(req: NextRequest) {
           }
         : {}),
     },
-    include: {
+    select: {
+      id: true,
+      serialNumber: true,
+      gameNumber: true,
+      packNumber: true,
+      status: true,
+      ticketPrice: true,
+      ticketQuantity: true,
+      retailValue: true,
+      removalReason: true,
+      activeRemovalReason: true,
+      receivedAt: true,
+      activatedAt: true,
       game: { select: { name: true, gameNumber: true, price: true } },
       slot: { select: { slotNumber: true } },
     },

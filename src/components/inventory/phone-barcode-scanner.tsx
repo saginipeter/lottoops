@@ -5,6 +5,7 @@ import { Camera, CameraOff, Keyboard } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Button } from "@/components/ui/button";
 import { isValidPackBarcode, normalizeBarcodeInput } from "@/lib/barcode";
+import { normalizeCompleteScannedBarcode } from "@/lib/scanner-validation";
 
 interface PhoneBarcodeScannerProps {
   onScan: (value: string) => void;
@@ -177,10 +178,14 @@ export function PhoneBarcodeScanner({ onScan, disabled = false }: PhoneBarcodeSc
   }
 
   function submitManualEntry() {
-    const normalized = normalizeBarcodeInput(manualValue);
-    if (!normalized) return;
-    onScan(normalized);
+    if (!manualValue.trim()) return;
+    const normalized = normalizeCompleteScannedBarcode(manualValue);
     setManualValue("");
+    if (!normalized) {
+      setMessage("Enter the complete 14-digit ticket barcode. No scan was recorded.");
+      return;
+    }
+    onScan(normalized);
     setManualMode(false);
   }
 
@@ -228,7 +233,7 @@ export function PhoneBarcodeScanner({ onScan, disabled = false }: PhoneBarcodeSc
           autoFocus
           inputMode="numeric"
           value={manualValue}
-          onChange={(event) => setManualValue(event.target.value)}
+          onChange={(event) => setManualValue(event.target.value.replace(/\D/g, ""))}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); submitManualEntry(); } }}
           placeholder="Enter barcode number"
           className="min-h-11 min-w-0 flex-1 rounded-md border-2 border-border bg-white px-3 font-mono text-base outline-none focus:border-accent"

@@ -7,6 +7,7 @@ import { Panel } from "@/components/ui/panel";
 import { ReportActions } from "./report-actions";
 import type { ReportDateRangeValue } from "@/components/reports/report-date-filter";
 import { buildLifecycleAnalyticsDocument } from "@/lib/workspace-detail-report-documents";
+import { orderLifecycleGamesBySales } from "@/lib/report-lifecycle-sales";
 
 interface AnalyticsData {
   summary: {
@@ -84,8 +85,9 @@ export function LifecycleAnalyticsReport({ dateRange }: { dateRange: ReportDateR
           </div>
           {data.games.length === 0 ? <p className="mt-5 rounded-md border border-border bg-surface-soft px-3 py-3 text-sm text-text-secondary">No pack lifecycle records are available yet. Receive or activate a pack to populate this report.</p> : <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
-              <thead><tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary"><th className="py-2 pr-3">Game</th><th className="py-2 pr-3 text-right">Packs</th><th className="py-2 pr-3 text-right">Tickets moved</th><th className="py-2 text-right">Value</th></tr></thead>
-              <tbody>{data.games.map((game) => <tr key={game.gameNumber} className="border-b border-border last:border-0"><td className="py-2.5 pr-3"><span className="font-medium">{game.game}</span><span className="ml-1 text-xs text-text-tertiary">#{game.gameNumber}</span></td><td className="py-2.5 pr-3 text-right">{game.packs}</td><td className="py-2.5 pr-3 text-right">{game.tickets}</td><td className="py-2.5 text-right">{currency(game.value)}</td></tr>)}</tbody>
+              <caption className="mb-2 text-left text-xs text-text-secondary">Sorted by tracked tickets sold, highest volume first; ties use game number then game name.</caption>
+              <thead><tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-tertiary"><th className="py-2 pr-3">Game</th><th className="py-2 pr-3 text-right">Packs</th><th className="py-2 pr-3 text-right">Tickets sold</th><th className="py-2 text-right">Value</th></tr></thead>
+              <tbody>{orderLifecycleGamesBySales(data.games).map((game) => <tr key={`${game.gameNumber}-${game.game}`} className="border-b border-border last:border-0"><td className="py-2.5 pr-3"><span className="font-medium">{game.game}</span><span className="ml-1 text-xs text-text-tertiary">#{game.gameNumber}</span></td><td className="py-2.5 pr-3 text-right">{game.packs}</td><td className="py-2.5 pr-3 text-right">{game.tickets}</td><td className="py-2.5 text-right">{currency(game.value)}</td></tr>)}</tbody>
             </table>
           </div>}
         </>

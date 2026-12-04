@@ -601,7 +601,7 @@ function StoreLiveScanDashboard({
           <div className="text-center">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#64748b]">POS scanner</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#17233f] sm:text-4xl">Scan Ticket</h2>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-[#64748b]">
+            <p className="operator-guidance-hint mx-auto mt-3 max-w-xl">
               {currentShift
                 ? currentShift.beginningAuditComplete
                   ? `Scan the ticket barcode for terminal ${terminalId}.`
@@ -674,7 +674,7 @@ function StoreLiveScanDashboard({
                   {scannerConnected ? "Scanner connected" : "Ready for scan"}
                 </p>
               </div>
-              <p className="mt-1 text-xs leading-5 text-[#64748b]">
+              <p className="operator-guidance-hint mt-2">
                 Use the camera or scan directly into the field. The field refocuses after every result.
               </p>
               <p className={`mt-2 text-xs font-semibold ${isOnline ? "text-success-soft-text" : "text-danger-soft-text"}`} role="status">
@@ -719,7 +719,7 @@ function StoreLiveScanDashboard({
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#64748b]">Live scanner</p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#17233f] sm:text-3xl">Scan Ticket</h2>
-              <p className="mt-1 text-sm text-[#64748b]">
+              <p className="operator-guidance-hint mt-2">
                 {currentShift
                   ? currentShift.beginningAuditComplete
                     ? `Shift open on ${terminalId}. Scanner is ready.`
@@ -767,9 +767,9 @@ function StoreLiveScanDashboard({
                 {refreshing ? "Scanning..." : "Submit Scan"}
               </Button>
               {currentShift && !currentShift.beginningAuditComplete ? (
-                <p className="text-xs text-amber-700">Scanning is disabled until the beginning physical audit is complete.</p>
+                <p className="operator-guidance-hint border border-amber-300 bg-amber-50 p-2 text-amber-900">Scanning is disabled until the beginning physical audit is complete.</p>
               ) : !currentShift && (
-                <p className="text-xs text-amber-700">Scanning is disabled until the shift is opened.</p>
+                <p className="operator-guidance-hint border border-amber-300 bg-amber-50 p-2 text-amber-900">Scanning is disabled until the shift is opened.</p>
               )}
             </div>
 
@@ -946,7 +946,7 @@ function StoreLiveScanDashboard({
         <div className="space-y-4">
           <label className="block">
             <span className="text-sm font-medium">Scan Ticket Barcode</span>
-            <p className="mb-2 text-xs text-text-tertiary">
+              <p className="operator-guidance-hint mb-2">
               Scan barcode to track
             </p>
           </label>

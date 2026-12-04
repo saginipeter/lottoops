@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
+import { formatTicketReturnDisplayNumber } from "@/lib/ticket-return";
 
 interface ReturnedPack {
   id: string;
@@ -13,8 +14,9 @@ interface ReturnedPack {
   activeRemovalReasonText?: string | null;
   removalReason?: string | null;
   removalReasonText?: string | null;
-  removalReasonAt?: string | null;
-  activeRemovalReasonAt?: string | null;
+  removalReasonAt?: string | Date | null;
+  activeRemovalReasonAt?: string | Date | null;
+  displayNumber: string | null;
   game: { name: string };
 }
 
@@ -33,6 +35,7 @@ export function ReturnedTicketsList({ packs }: ReturnedTicketsListProps) {
       (pack.gameNumber ?? "").toLowerCase().includes(term) ||
       (pack.packNumber ?? "").toLowerCase().includes(term) ||
       pack.serialNumber.toLowerCase().includes(term) ||
+      (pack.displayNumber ?? "").toLowerCase().includes(term) ||
       pack.game.name.toLowerCase().includes(term)
     );
   }, [packs, search]);
@@ -61,6 +64,7 @@ export function ReturnedTicketsList({ packs }: ReturnedTicketsListProps) {
               <th className="p-3 text-left">Status</th>
               <th className="p-3 text-left">Game</th>
               <th className="p-3 text-left">Pack #</th>
+              <th className="p-3 text-left">Display Number</th>
               <th className="p-3 text-left">Serial</th>
               <th className="p-3 text-left">Reason</th>
               <th className="p-3 text-left">Marked Inactive</th>
@@ -69,7 +73,7 @@ export function ReturnedTicketsList({ packs }: ReturnedTicketsListProps) {
           <tbody>
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-gray-500">
+                <td colSpan={7} className="p-8 text-center text-gray-500">
                   No returned/inactive tickets found.
                 </td>
               </tr>
@@ -99,6 +103,7 @@ export function ReturnedTicketsList({ packs }: ReturnedTicketsListProps) {
                     <p className="text-xs text-gray-500">Game #{pack.gameNumber ?? "—"}</p>
                   </td>
                   <td className="p-3 font-mono">{pack.packNumber ?? "—"}</td>
+                  <td className="p-3">{formatTicketReturnDisplayNumber(pack.displayNumber)}</td>
                   <td className="p-3 font-mono text-xs">{pack.serialNumber}</td>
                   <td className="p-3">
                     <p className="font-medium">{reason}</p>

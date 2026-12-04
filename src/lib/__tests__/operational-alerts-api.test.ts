@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { NextRequest } from "next/server";
+import { getOperationalAlertDisplayLabel, resolveTicketAlertDisplayNumber } from "../alert-display-number";
 
 test("operational alerts expose readable pack/game labels and persist manager clear acknowledgments", async (context) => {
   const require = createRequire(import.meta.url);
@@ -11,10 +12,11 @@ test("operational alerts expose readable pack/game labels and persist manager cl
   const acknowledgments = new Map<string, { resolved: boolean }>();
   const acknowledgmentWrites: unknown[][] = [];
   let lowTicketCount = 4;
+  let notificationDisplayNumber: string | null = "08";
   let displayPackNumber: string | null = "00017";
   const notification = {
     id: "notification-1", notificationType: "TICKET_EXCEPTION", title: "Out-of-sequence ticket scan",
-    detail: "Employee scanned an out-of-order ticket for Pack #00017 · Game #0042; expected ticket 002.", severity: "HIGH",
+    detail: "Employee scanned an out-of-order ticket for Pack #00017 · Game #0042 at Display 08; expected ticket 002.", severity: "HIGH",
     createdAt: new Date("2026-11-11T18:00:00.000Z"), entityId: "pack-1", packNumber: "00017" as string | null, gameNumber: "0042",
   };
   const fakePrisma = {
@@ -35,8 +37,10 @@ test("operational alerts expose readable pack/game labels and persist manager cl
         assert.match(sql, /REGEXP_REPLACE/);
         assert.match(sql, /CONCAT\('Pack ', p\.id\)/);
         assert.match(sql, /g\."gameNumber"/);
+        assert.match(sql, /current_display\."slotNumber" AS "currentDisplayNumber"/);
+        assert.match(sql, /current_display\."storeId" = n\.store_id/);
         assert.doesNotMatch(sql, /COALESCE\(p\."packNumber", p\."serialNumber"\)/);
-        return [notification];
+        return [{ ...notification, currentDisplayNumber: notificationDisplayNumber }];
       }
       if (sql.includes("FROM inventory_notifications WHERE id = $1")) {
         return [{ exists: values[0] === notification.id && values[1] === "store" && values[2] === "TICKET_EXCEPTION" }];
@@ -82,22 +86,43 @@ test("operational alerts expose readable pack/game labels and persist manager cl
   const exception = initial.alerts.find((alert: { type: string }) => alert.type === "TICKET_EXCEPTION");
   assert.equal(lowStock.packNumber, "00017");
   assert.equal(lowStock.gameNumber, "0042");
+  assert.equal(lowStock.displayNumber, "08");
   assert.equal(exception.type, "TICKET_EXCEPTION");
   assert.equal(exception.packNumber, "00017");
   assert.equal(exception.gameNumber, "0042");
+  assert.equal(exception.displayNumber, "08", "ticket alerts resolve the current display association");
+  assert.equal(exception.createdAt, "2026-11-11T18:00:00.000Z");
+  assert.equal(getOperationalAlertDisplayLabel(exception), "Display 08");
   assert.ok(exception.detail.includes("Game #0042"));
   assert.ok(!exception.detail.includes("12345678901"));
 
+  notificationDisplayNumber = null;
+  notification.detail = "Employee scanned an out-of-order ticket for Pack #00017 · Game #0042 at Display 09; expected ticket 002.";
+  const savedDisplayResponse = await GET();
+  const savedDisplayData = await savedDisplayResponse.json();
+  assert.equal(savedDisplayData.alerts.find((alert: { type: string }) => alert.type === "TICKET_EXCEPTION").displayNumber, "09", "notification source detail retains its real display snapshot if the live association is cleared");
+
   displayPackNumber = null;
   notification.packNumber = null;
-  notification.detail = "Employee scanned an out-of-order ticket for Pack #not recorded; expected ticket 002.";
+  notification.detail = "Employee scanned an out-of-order ticket for Pack #not recorded · Game #0042 at Display —; expected ticket 002.";
   const missingPackNumberResponse = await GET();
   const missingPackNumberData = await missingPackNumberResponse.json();
   const missingPackNumber = missingPackNumberData.alerts.find((alert: { type: string }) => alert.type === "TICKET_EXCEPTION");
   const missingLowStockNumber = missingPackNumberData.alerts.find((alert: { type: string }) => alert.type === "LOW_TICKETS");
   assert.equal(missingPackNumber.packNumber, null);
+  assert.equal(missingPackNumber.displayNumber, null, "cleared associations with no valid snapshot remain unassigned");
   assert.equal(missingLowStockNumber.packNumber, null);
+  assert.equal(missingLowStockNumber.displayNumber, "08");
+  assert.equal(getOperationalAlertDisplayLabel(missingPackNumber), "Display not recorded");
+  assert.equal(getOperationalAlertDisplayLabel({ ...missingPackNumber, type: "DEVICE_HEALTH" }), null);
   assert.ok(!missingPackNumber.detail.includes("12345678901"));
+
+  assert.equal(resolveTicketAlertDisplayNumber({ auditDisplaySnapshot: " 04 ", currentDisplayNumber: "12" }), "04", "audit alert uses its persisted slot snapshot rather than a later location");
+  assert.equal(getOperationalAlertDisplayLabel({ type: "TICKET_EXCEPTION", displayNumber: "12", detail: "Ticket mismatch at Display —." }), "Display not recorded", "an explicit unknown event-time location must not fall through to a later association");
+  assert.equal(getOperationalAlertDisplayLabel({ type: "TICKET_EXCEPTION", displayNumber: "12", detail: "Ticket mismatch without a display snapshot." }), "Display 12", "a current store-scoped relation supplies location when no event snapshot was saved");
+  assert.equal(resolveTicketAlertDisplayNumber({ type: "TICKET_RETURN_REVIEW", currentDisplayNumber: "12", detail: "Returned. to Display A. Recorded original ticket display number at sale time: Display B. [RETURN_REQUEST_ORIGINAL_DISPLAY]" }), "B", "the exact tagged snapshot beats stale narrative and current assignment");
+  assert.equal(resolveTicketAlertDisplayNumber({ type: "TICKET_RETURN_REVIEW", currentDisplayNumber: "12", detail: "Returned. to Display A. Recorded original ticket display number at sale time: Not available. [RETURN_REQUEST_ORIGINAL_DISPLAY]" }), null, "return alerts do not fabricate a current location when the saved event display is unknown");
+  assert.equal(resolveTicketAlertDisplayNumber({ type: "TICKET_RETURN_REVIEW", currentDisplayNumber: "12", detail: "Legacy return said to Display A without an exact snapshot." }), null, "legacy return prose is not a reliable historical display");
 
   session = { ...session!, role: "EMPLOYEE" };
   assert.equal((await clear(clearRequest())).status, 403);

@@ -47,7 +47,7 @@ export function TicketPriceSelector({
           Ticket Price & Quantity
         </h3>
 
-        <p className="text-sm text-gray-500">
+        <p className="operator-guidance-hint mt-1">
           Select the ticket denomination.
         </p>
       </div>

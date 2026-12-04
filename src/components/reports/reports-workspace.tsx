@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Bookmark, ChevronDown, FileBarChart2, History, Package, RefreshCw, ShieldAlert, Store, TicketCheck, Upload, Users } from "lucide-react";
+import { BarChart3, Bookmark, ChevronDown, FileBarChart2, History, Package, RefreshCw, Search, ShieldAlert, Store, TicketCheck, Upload, Users } from "lucide-react";
 import { FinancialReports } from "@/components/reports/financial-reports";
 import { ActivityReport } from "@/components/reports/activity-report";
 import { InventoryStatusReport } from "@/components/reports/inventory-status-report";
@@ -19,9 +19,10 @@ import { ShipmentOverrideNotifications } from "@/components/reports/shipment-ove
 import { ReceivingShipmentsReport } from "@/components/reports/receiving-shipments-report";
 import { StateReportsUploader } from "@/components/owner/state-reports-uploader";
 import { ReportDateFilter, type ReportDateRangeValue } from "@/components/reports/report-date-filter";
+import { TicketStatusLookupReport } from "@/components/reports/ticket-status-lookup-report";
 
 type Role = "OWNER" | "MANAGER" | "EMPLOYEE" | "SHIFT_LEAD" | "PLATFORM_ADMIN" | "AUDITOR";
-type ReportKey = "shift-sales" | "activity" | "inventory" | "back-stock-summary" | "inventory-aging" | "discrepancies" | "corrections" | "lifecycle" | "exceptions" | "ai-review" | "whatsapp" | "ticket-reports" | "returns" | "shipment-overrides" | "receiving-shipments" | "state-uploads";
+type ReportKey = "shift-sales" | "activity" | "inventory" | "back-stock-summary" | "inventory-aging" | "discrepancies" | "corrections" | "lifecycle" | "exceptions" | "ai-review" | "whatsapp" | "ticket-reports" | "ticket-status" | "returns" | "shipment-overrides" | "receiving-shipments" | "state-uploads";
 
 interface ReportOption {
   key: ReportKey;
@@ -36,6 +37,7 @@ const roleRank: Record<Role, number> = { EMPLOYEE: 1, AUDITOR: 2, SHIFT_LEAD: 2,
 
 const reportOptions: ReportOption[] = [
   { key: "shift-sales", label: "Shift Ticket Tracking Report", description: "Tickets tracked, ticket value, register scratch-off sales, and printable shift audit records.", group: "Ticket Tracking & Operations", icon: TicketCheck },
+  { key: "ticket-status", label: "Ticket Status Lookup", description: "Search a complete ticket barcode and view its current store-scoped status.", group: "Ticket Tracking & Operations", icon: Search },
   { key: "activity", label: "Activity Report", description: "Understand who changed what, when, and from which store.", group: "Ticket Tracking & Operations", icon: History },
   { key: "inventory", label: "Inventory Status", description: "Current stock, active displays, and pack-level inventory posture.", group: "Inventory", icon: Package },
   { key: "back-stock-summary", label: "Back Stock Summary", description: "Total back-stock pack count, 100% retail value, and 95% cost payout.", group: "Inventory", icon: Package },
@@ -94,6 +96,7 @@ export function ReportsWorkspace({ role }: { role: Role }) {
   function renderReport() {
     switch (current.key) {
       case "shift-sales": return <FinancialReports dateRange={dateRange} />;
+      case "ticket-status": return <TicketStatusLookupReport />;
       case "activity": return <ActivityReport dateRange={dateRange} />;
       case "inventory": return <InventoryStatusReport dateRange={dateRange} />;
       case "back-stock-summary": return <BackStockSummaryReport />;
@@ -120,7 +123,8 @@ export function ReportsWorkspace({ role }: { role: Role }) {
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#087da8]">Report workspace</p>
             <h2 className="mt-1 text-xl font-black text-[#17233f]">Select a report to generate</h2>
-            <p className="mt-1 text-sm text-slate-500">Use the focused report&apos;s filters and exports. Where available, View Report and Print Report generate data-only documents.</p>
+            <p className="operator-guidance-hint mt-2">Use the focused report&apos;s filters and exports.</p>
+            <p className="mt-1 text-sm text-slate-500">Where available, View Report and Print Report generate data-only documents.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <label className="sr-only" htmlFor="report-selector">Choose report</label>

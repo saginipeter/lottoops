@@ -1,6 +1,7 @@
 import type { ReportDocument, ReportValue } from "./report-document";
 import { readablePackReferenceText, readableReportText } from "./report-readable-text";
 import { formatReportTimestamp } from "./report-timestamp";
+import { orderLifecycleGamesBySales } from "./report-lifecycle-sales";
 
 type Metadata = NonNullable<ReportDocument["metadata"]>;
 
@@ -89,8 +90,8 @@ export function buildLifecycleAnalyticsDocument(data: {
         ["Active over 30 days", summary.activeOver30Days],
         ["Reassigned packs", summary.reassignedPacks],
       ] },
-      { title: "Game movement", columns: ["Game", "Game number", "Packs", "Tickets moved", "Value (USD)"],
-        rows: data.games.map((game) => [game.game, game.gameNumber, game.packs, game.tickets, usd(game.value)]),
+      { title: "Game movement (tracked ticket sales, highest volume first)", columns: ["Game", "Game number", "Packs", "Tickets sold", "Value (USD)"],
+        rows: orderLifecycleGamesBySales(data.games).map((game) => [game.game, game.gameNumber, game.packs, game.tickets, usd(game.value)]),
         totals: ["Loaded game totals", null, sumRecorded(data.games.map((game) => game.packs)),
           sumRecorded(data.games.map((game) => game.tickets)), usd(sumRecorded(data.games.map((game) => game.value)))] },
     ],
@@ -162,12 +163,13 @@ export function buildTicketReturnRequestsDocument(requests: ReadonlyArray<{
   id: string; storeId: string; shiftId: string; packId: string; ticketBarcode: string | null;
   reason: string | null; requestedByName: string | null; createdAt: string;
   packNumber: string | null; gameName: string; gameNumber: string; status?: string;
+  displayNumber?: string | null;
   storeName?: string | null; terminalId?: string | null; shiftNumber?: number | null;
 }>, title = "Ticket Return Requests"): ReportDocument {
-  return table(title, ["Status", "Store", "Terminal", "Shift", "Pack #", "Game", "Game #", "Ticket barcode", "Reason", "Requested by", "Requested at"],
+  return table(title, ["Status", "Store", "Terminal", "Shift", "Pack #", "Game", "Game #", "Display #", "Ticket barcode", "Reason", "Requested by", "Requested at"],
     requests.map((request) => [request.status === "RETURNED_PENDING_REVIEW" ? "Returned — review only" : request.status?.replaceAll("_", " ") ?? "Pending",
       text(request.storeName), text(request.terminalId), request.shiftNumber == null ? "Not recorded" : `Shift ${request.shiftNumber}`,
-      request.packNumber ?? "Not recorded", request.gameName, request.gameNumber, text(request.ticketBarcode),
+      request.packNumber ?? "Not recorded", request.gameName, request.gameNumber, text(request.displayNumber) ?? "Not available", text(request.ticketBarcode),
       request.status === "RETURNED_PENDING_REVIEW"
         ? `Already returned; review only. Reason: ${readableReportText(request.reason) ?? "Not recorded"}`
         : readableReportText(request.reason),

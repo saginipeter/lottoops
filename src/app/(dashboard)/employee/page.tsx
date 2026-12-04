@@ -178,7 +178,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
           {nextTask && (
             <Link href={nextTask.href} className="group mt-3 flex min-h-28 items-center gap-4 bg-[#314a8a] p-4 text-white shadow-[0_8px_0_#17233f] active:translate-y-0.5 active:shadow-[0_4px_0_#17233f]">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-white/25 bg-white/10"><ListChecks size={21} /></div>
-              <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70">Next task</p><p className="mt-1 text-lg font-semibold">{nextTask.label}</p><p className="mt-0.5 text-xs text-white/75">{nextTask.description}</p></div>
+              <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70">Next task</p><p className="mt-1 text-lg font-semibold">{nextTask.label}</p><p className="operator-guidance-hint operator-guidance-inverse mt-1">{nextTask.description}</p></div>
               <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
             </Link>
           )}
@@ -196,7 +196,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
           <section className="mt-4" aria-label="Employee tools">
             <Link href={beginningAuditComplete ? `/pos?shiftId=${encodeURIComponent(openShift!.id)}` : "/shifts"} className="group flex min-h-28 items-center gap-4 bg-[#17233f] p-4 text-white shadow-[0_6px_0_#0d1528] active:translate-y-0.5">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-white/25 bg-white/10"><ShoppingCart size={21} /></div>
-              <div className="min-w-0 flex-1"><h2 className="text-base font-semibold">Track tickets</h2><p className="mt-1 text-xs text-white/70">{beginningAuditComplete ? "Track tickets and return a recently tracked ticket with a reason." : shiftOpen ? "Complete the opening audit before you track tickets." : "Select an authorized terminal and choose Shift 1 or 2 before scanning."}</p></div>
+              <div className="min-w-0 flex-1"><h2 className="text-base font-semibold">Track tickets</h2><p className="operator-guidance-hint operator-guidance-inverse mt-1">{beginningAuditComplete ? "Track tickets and return a recently tracked ticket with a reason." : shiftOpen ? "Complete the opening audit before you track tickets." : "Select an authorized terminal and choose Shift 1 or 2 before scanning."}</p></div>
               <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
             </Link>
           </section>
@@ -215,7 +215,7 @@ function TaskRow({ task }: { task: EmployeeTask }) {
   const content = (
     <>
       <Icon size={20} className={task.state === "complete" ? "text-success" : task.state === "ready" ? "text-accent" : "text-text-tertiary"} />
-      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-text">{task.label}</span><span className="mt-0.5 block text-xs text-text-secondary">{task.description}</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-text">{task.label}</span><span className="operator-guidance-hint mt-1 block">{task.description}</span></span>
       <span className={`px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${task.state === "complete" ? "bg-success-soft text-success-soft-text" : task.state === "ready" ? "bg-accent-soft text-accent" : "bg-surface-soft text-text-tertiary"}`}>{task.state === "locked" ? "Waiting" : task.action}</span>
       {!disabled && <ArrowRight size={16} className="text-text-tertiary" />}
     </>

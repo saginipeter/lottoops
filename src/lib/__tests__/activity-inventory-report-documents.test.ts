@@ -60,17 +60,17 @@ test("inventory document counts physical packs, preserves per-pack ticket quanti
   assert.deepEqual(report.sections[0].rows, [["ACTIVE", 2]]);
   assert.deepEqual(report.sections[0].totals, ["Total packs", 2]);
   assert.deepEqual(report.sections[1].rows, [
-    ["ACTIVE", "Lucky Game #0042", "01", "0007", "000123", 10, "$50.50", "Manager review"],
-    ["ACTIVE", "Second Game #—", "—", "—", "000124", 0, "$25.00", "—"],
+    ["ACTIVE", "Lucky Game #0042", "01", "0007", "000123", 10, "$50.50", "Not recorded", "Not activated", "Manager review"],
+    ["ACTIVE", "Second Game #—", "—", "—", "000124", 0, "$25.00", "Not recorded", "Not activated", "—"],
   ]);
-  assert.deepEqual(report.sections[1].totals, ["", "Total packs: 2", "", "", "", "", "", ""]);
+  assert.deepEqual(report.sections[1].totals, ["", "Total packs: 2", "", "", "", "", "", "", "", ""]);
   assert.deepEqual(report.sections[1].rows.map((row) => row[5]), [10, 0]);
   assert.match(report.notes?.[0] ?? "", /up to 1,000 packs/);
 });
 
 test("inventory report uses removal reason when active reason is missing", () => {
   const report = createInventoryStatusReportDocument([{ ...packs[1], removalReason: "Returned to vendor" }], { RETURNED: 1 }, { status: "RETURNED", q: "" });
-  assert.equal(report.sections[1].rows[0][7], "Returned to vendor");
+  assert.equal(report.sections[1].rows[0][9], "Returned to vendor");
   assert.equal(report.metadata?.[1].value, "All packs");
 });
 
@@ -81,7 +81,7 @@ test("empty filtered documents retain metadata and zero totals", () => {
   const inventoryReport = createInventoryStatusReportDocument([], {}, { status: "BACK_STOCK", q: "Missing" });
   assert.equal(inventoryReport.metadata?.[0].value, "BACK STOCK");
   assert.deepEqual(inventoryReport.sections[1].rows, []);
-  assert.deepEqual(inventoryReport.sections[1].totals, ["", "Total packs: 0", "", "", "", "", "", ""]);
+  assert.deepEqual(inventoryReport.sections[1].totals, ["", "Total packs: 0", "", "", "", "", "", "", "", ""]);
 });
 
 test("report output contains only escaped data and identical repeatable view/print content", () => {

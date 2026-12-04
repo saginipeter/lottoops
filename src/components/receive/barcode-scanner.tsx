@@ -147,12 +147,15 @@ export function BarcodeScanner({
           if (scannerRef.current !== scanner) return;
           const normalized = normalizeBarcodeInput(decodedText);
           if (!isValidPackBarcode(normalized)) {
+            inputValueRef.current = "";
+            setInputValue("");
             showCameraMessage("Barcode detected, but it is not a complete 14-digit pack code. Move closer and keep the full barcode inside the guide.");
             return;
           }
           if (capturedBarcodeRef.current) return;
           capturedBarcodeRef.current = true;
           try { scanner.pause(true); } catch { /* The scanner callback is already handling this capture. */ }
+          inputValueRef.current = "";
           setInputValue("");
           onScan(normalized);
         };
@@ -214,6 +217,13 @@ export function BarcodeScanner({
     setInputValue(value);
 
     const cleaned = normalizeBarcodeInput(value).replace(/\D/g, "");
+    if (cleaned.length > 14) {
+      inputValueRef.current = "";
+      setInputValue("");
+      showCameraMessage("That is not a complete 14-digit pack barcode. Scan the full code and try again.");
+      inputRef.current?.focus();
+      return;
+    }
     if (!isValidPackBarcode(cleaned)) return;
 
     // Some barcode wedges append Enter. Clear synchronously to ensure that
@@ -228,14 +238,15 @@ export function BarcodeScanner({
     if (e.key !== "Enter") return;
 
     const cleaned = normalizeBarcodeInput(inputValueRef.current);
-    if (!cleaned) {
-      e.preventDefault();
-      return;
-    }
-
     e.preventDefault();
     inputValueRef.current = "";
     setInputValue("");
+    if (!cleaned) return;
+    if (!isValidPackBarcode(cleaned)) {
+      showCameraMessage("That is not a complete 14-digit pack barcode. Scan the full code and try again.");
+      inputRef.current?.focus();
+      return;
+    }
     onScan(cleaned);
     inputRef.current?.focus();
   }
@@ -328,7 +339,7 @@ export function BarcodeScanner({
 
           </div>
 
-          <p className="text-sm text-gray-500">
+          <p className="operator-guidance-hint">
             Type the complete 14-digit code; game detection starts automatically. Press Enter to submit an incomplete entry for validation.
           </p>
 

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getApiSession } from "@/lib/api-session";
 import { isManagerOrAbove } from "@/lib/permissions";
 import { getSafeCurrentTicket } from "@/lib/ticket-quantity";
-import { canReturnLatestTicket } from "@/lib/ticket-return";
+import { canReturnLatestTicket, formatRecordedTicketReturnDisplaySnapshot, getRecordedTicketReturnDisplaySnapshot, resolveTicketReturnDisplayNumber } from "@/lib/ticket-return";
 import { Prisma } from "@prisma/client";
 import { parseReportDateRange } from "@/lib/report-date-range";
 
@@ -80,8 +80,6 @@ async function processBatchReturn({
   }
   const uniqueSaleIds = new Set(tickets.map((ticket) => ticket.saleId));
   if (uniqueSaleIds.size !== tickets.length) return NextResponse.json({ error: "A ticket cannot be selected twice." }, { status: 400 });
-  const batchId = `batch_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-
   try {
     const result = await database.$transaction(async (tx: Prisma.TransactionClient) => {
       const shiftId = tickets[0].shiftId;
@@ -94,11 +92,11 @@ async function processBatchReturn({
 
       const byPack = new Map<string, BatchReturnItem[]>();
       for (const ticket of tickets) byPack.set(ticket.packId, [...(byPack.get(ticket.packId) ?? []), ticket]);
-      const returned: Array<{ saleId: string; ticketBarcode: string; packId: string }> = [];
+      const returned: Array<{ requestId: string; saleId: string; ticketBarcode: string; packId: string; displayNumber: string | null; packNumber: string | null; gameNumber: string }> = [];
 
       for (const [packId, packTickets] of byPack) {
-        const latestEvents = await tx.$queryRawUnsafe<Array<{ id: string; ticketBarcode: string }>>(
-          `SELECT id, ticket_barcode AS "ticketBarcode"
+        const latestEvents = await tx.$queryRawUnsafe<Array<{ id: string; ticketBarcode: string; displayNumber: string | null }>>(
+          `SELECT id, ticket_barcode AS "ticketBarcode", display_number AS "displayNumber"
              FROM live_scan_events
             WHERE store_id = $1 AND pack_id = $2
             ORDER BY scanned_at DESC, id DESC`,
@@ -136,10 +134,13 @@ async function processBatchReturn({
         });
         if (updatedPack.count !== 1) throw new ReturnError("The pack changed while the batch return was being processed. Refresh and try again.", 409);
 
-        const slot = await tx.displaySlot.findFirst({ where: { storeId: session.storeId, slotNumber: line.slotNumber }, select: { id: true, packId: true } });
-        if (!slot || (slot.packId && slot.packId !== pack.id)) throw new ReturnError("The original display is unavailable or occupied.", 409);
-        const updatedSlot = await tx.displaySlot.updateMany({ where: { id: slot.id, storeId: session.storeId, packId: slot.packId }, data: { packId: pack.id } });
-        if (updatedSlot.count !== 1) throw new ReturnError("The original display changed while the batch return was being processed.", 409);
+        const currentAssignment = await tx.displaySlot.findFirst({ where: { storeId: session.storeId, packId: pack.id }, select: { id: true, slotNumber: true } });
+        if (!currentAssignment) {
+          const slot = await tx.displaySlot.findFirst({ where: { storeId: session.storeId, slotNumber: line.slotNumber }, select: { id: true, packId: true } });
+          if (!slot || (slot.packId && slot.packId !== pack.id)) throw new ReturnError("The original display is unavailable or occupied.", 409);
+          const updatedSlot = await tx.displaySlot.updateMany({ where: { id: slot.id, storeId: session.storeId, packId: slot.packId }, data: { packId: pack.id } });
+          if (updatedSlot.count !== 1) throw new ReturnError("The original display changed while the batch return was being processed.", 409);
+        }
 
         for (const ticket of packTickets) {
           const deleted = await tx.$executeRawUnsafe(
@@ -154,7 +155,8 @@ async function processBatchReturn({
              VALUES ($1, $2, $3, $4, $5, 'RETURNED_PENDING_REVIEW', $6, $7, $8, $9)`,
             requestId, session.storeId, shiftId, packId, ticket.ticketBarcode, reason, session.userId, session.name, ticket.saleId,
           );
-          returned.push({ saleId: ticket.saleId, ticketBarcode: ticket.ticketBarcode, packId });
+          const event = latestEvents.find((item) => item.id === ticket.saleId);
+          returned.push({ requestId, saleId: ticket.saleId, ticketBarcode: ticket.ticketBarcode, packId, displayNumber: resolveTicketReturnDisplayNumber(null, event?.displayNumber), packNumber: pack.packNumber, gameNumber: pack.game.gameNumber });
         }
         const remainingShiftRows = await tx.$queryRawUnsafe<Array<{ ticketsSold: number | bigint }>>(
           `SELECT COUNT(*)::int AS "ticketsSold" FROM live_scan_events WHERE store_id = $1 AND shift_id = $2 AND pack_id = $3`,
@@ -170,18 +172,21 @@ async function processBatchReturn({
           },
         });
       }
-      await tx.$executeRawUnsafe(
-        `INSERT INTO inventory_notifications
-          (id, store_id, notification_type, entity_id, event_key, title, detail, severity)
-         VALUES ($1, $2, 'TICKET_RETURN_REVIEW', $3, $4, $5, $6, 'MEDIUM')
-         ON CONFLICT (store_id, notification_type, event_key) DO NOTHING`,
-        `notification_${batchId}`,
-        session.storeId,
-        batchId,
-        `TICKET_RETURN_REVIEW:${batchId}`,
-        "Batch ticket return needs manager review",
-        `${session.name} returned ${returned.length} tickets in one batch. Reason: ${reason}`,
-      );
+      for (const ticket of returned) {
+        await tx.$executeRawUnsafe(
+          `INSERT INTO inventory_notifications
+            (id, store_id, notification_type, entity_id, event_key, pack_id, title, detail, severity)
+           VALUES ($1, $2, 'TICKET_RETURN_REVIEW', $3, $4, $5, $6, $7, 'MEDIUM')
+           ON CONFLICT (store_id, notification_type, event_key) DO NOTHING`,
+          `notification_${ticket.requestId}`,
+          session.storeId,
+          ticket.requestId,
+          `TICKET_RETURN_REVIEW:${ticket.requestId}`,
+          ticket.packId,
+          "Returned ticket needs manager review",
+          `${session.name} returned ticket ${ticket.ticketBarcode} from Pack #${ticket.packNumber ?? "not recorded"} · Game #${ticket.gameNumber}. Available for tracking immediately. Reason: ${reason}. ${formatRecordedTicketReturnDisplaySnapshot(ticket.displayNumber)}`,
+        );
+      }
       return { returned };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return NextResponse.json({ success: true, mode: "batch-returned-pending-review", status: "RETURNED_PENDING_REVIEW", count: result.returned.length, returned: result.returned });
@@ -249,8 +254,8 @@ export async function POST(req: NextRequest) {
         session.storeId, saleId,
       );
       if (priorReturns.length > 0) throw new ReturnError("This sale has already been returned. Refresh before trying again.", 409);
-      const latestScans = await tx.$queryRawUnsafe<Array<{ id: string; ticketBarcode: string }>>(`
-        SELECT id, ticket_barcode AS "ticketBarcode" FROM live_scan_events
+      const latestScans = await tx.$queryRawUnsafe<Array<{ id: string; ticketBarcode: string; displayNumber: string | null }>>(`
+        SELECT id, ticket_barcode AS "ticketBarcode", display_number AS "displayNumber" FROM live_scan_events
         WHERE store_id = $1 AND pack_id = $2
         ORDER BY scanned_at DESC, id DESC LIMIT 1
       `, session.storeId, packId);
@@ -268,11 +273,12 @@ export async function POST(req: NextRequest) {
           (pack.status !== "ACTIVE" && pack.status !== "SOLD_OUT")) {
         throw new ReturnError("No recent sale to reverse for this pack.", 409);
       }
-      const slot = await tx.displaySlot.findFirst({
+      const currentAssignment = await tx.displaySlot.findFirst({ where: { storeId: session.storeId, packId: pack.id }, select: { id: true, slotNumber: true } });
+      const slot = currentAssignment ? null : await tx.displaySlot.findFirst({
         where: { storeId: session.storeId, slotNumber: line.slotNumber },
         select: { id: true, packId: true },
       });
-      if (!slot || (slot.packId && slot.packId !== pack.id)) {
+      if (!currentAssignment && (!slot || (slot.packId && slot.packId !== pack.id))) {
         throw new ReturnError("The original display slot is unavailable or occupied.", 409);
       }
       const restoredCurrent = current + 1;
@@ -286,11 +292,13 @@ export async function POST(req: NextRequest) {
         latestScan.id, session.storeId, shiftId, packId,
       );
       if (deleted !== 1) throw new ReturnError("Ticket already returned or changed.", 409);
-      const updatedSlot = await tx.displaySlot.updateMany({
-        where: { id: slot.id, storeId: session.storeId, packId: slot.packId },
-        data: { packId: pack.id },
-      });
-      if (updatedSlot.count !== 1) throw new ReturnError("The display slot changed. Refresh before trying again.", 409);
+      if (slot) {
+        const updatedSlot = await tx.displaySlot.updateMany({
+          where: { id: slot.id, storeId: session.storeId, packId: slot.packId },
+          data: { packId: pack.id },
+        });
+        if (updatedSlot.count !== 1) throw new ReturnError("The display slot changed. Refresh before trying again.", 409);
+      }
       const remainingShiftRows = await tx.$queryRawUnsafe<Array<{ ticketsSold: number | bigint }>>(
         `SELECT COUNT(*)::int AS "ticketsSold" FROM live_scan_events WHERE store_id = $1 AND shift_id = $2 AND pack_id = $3`,
         session.storeId, shiftId, packId,
@@ -306,16 +314,17 @@ export async function POST(req: NextRequest) {
       await tx.scanLogEntry.create({
         data: {
           storeId: session.storeId, action: "RETURNED", packId: pack.id, performedById: session.userId,
-          detail: `Returned latest ticket ${ticketBarcode} for Pack #${pack.packNumber ?? "not recorded"} · Game #${pack.game.gameNumber} to Display ${line.slotNumber}; awaiting manager review. Reason: ${reason}`,
+          detail: `Returned latest ticket ${ticketBarcode} for Pack #${pack.packNumber ?? "not recorded"} · Game #${pack.game.gameNumber}; awaiting manager review. Reason: ${reason}`,
         },
       });
       await tx.$executeRawUnsafe(`
         INSERT INTO inventory_notifications
           (id, store_id, notification_type, entity_id, event_key, pack_id, title, detail, severity)
         VALUES ($1, $2, 'TICKET_RETURN_REVIEW', $3, $4, $5, $6, $7, 'MEDIUM')
+        ON CONFLICT (store_id, notification_type, event_key) DO NOTHING
       `, `notification_${id}`, session.storeId, id, `TICKET_RETURN_REVIEW:${id}`, pack.id, "Returned ticket needs manager review",
-      `${session.name} returned ticket ${ticketBarcode} from Pack #${pack.packNumber ?? "not recorded"} · Game #${pack.game.gameNumber} to Display ${line.slotNumber}. Available for tracking immediately. Reason: ${reason}`);
-      return { currentTicketNumber: restoredCurrent, ticketsSold, salesAmount };
+      `${session.name} returned ticket ${ticketBarcode} from Pack #${pack.packNumber ?? "not recorded"} · Game #${pack.game.gameNumber}. Available for tracking immediately. Reason: ${reason}. ${formatRecordedTicketReturnDisplaySnapshot(latestScan.displayNumber)}`);
+      return { currentTicketNumber: restoredCurrent, ticketsSold, salesAmount, displayNumber: resolveTicketReturnDisplayNumber(null, latestScan.displayNumber) };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return NextResponse.json({ success: true, mode: "returned-pending-review", status: "RETURNED_PENDING_REVIEW", id, ...result });
   } catch (error) {
@@ -347,11 +356,16 @@ export async function GET(req: NextRequest) {
     const baseSelect = `
       SELECT r.id, r.status, r.store_id AS "storeId", stores.name AS "storeName",
         r.shift_id AS "shiftId", s.shift_number AS "shiftNumber", s."terminalId" AS "terminalId",
-        r.pack_id AS "packId", r.ticket_barcode AS "ticketBarcode",
+        r.pack_id AS "packId", r.ticket_barcode AS "ticketBarcode", return_snapshot.detail AS "returnNotificationDetail",
         r.reason, r.requested_by_name AS "requestedByName", r.created_at AS "createdAt",
         p."packNumber" AS "packNumber", g.name AS "gameName", g."gameNumber" AS "gameNumber"
       FROM ticket_return_requests r
       LEFT JOIN shifts s ON s.id = r.shift_id AND s."storeId" = r.store_id
+      LEFT JOIN inventory_notifications return_snapshot
+        ON return_snapshot.store_id = r.store_id
+        AND return_snapshot.notification_type = 'TICKET_RETURN_REVIEW'
+        AND return_snapshot.entity_id = r.id
+        AND return_snapshot.event_key = 'TICKET_RETURN_REVIEW:' || r.id
       JOIN packs p ON p.id = r.pack_id
       JOIN games g ON g.id = p."gameId"
       JOIN stores ON stores.id = r.store_id
@@ -360,7 +374,11 @@ export async function GET(req: NextRequest) {
     const rows = session.role === "OWNER"
       ? await prisma.$queryRawUnsafe(`${baseSelect} AND stores."ownerUserId" = $1 ORDER BY r.created_at DESC LIMIT 50`, session.userId, ...(range && !("error" in range) ? [range.fromDate, range.toDate] : []))
       : await prisma.$queryRawUnsafe(`${baseSelect} AND r.store_id = $1 ORDER BY r.created_at DESC LIMIT 50`, session.storeId, ...(range && !("error" in range) ? [range.fromDate, range.toDate] : []));
-    return NextResponse.json({ requests: rows });
+    return NextResponse.json({ requests: rows.map((row: { returnNotificationDetail?: string | null }) => ({
+      ...row,
+      displayNumber: getRecordedTicketReturnDisplaySnapshot(row.returnNotificationDetail),
+      returnNotificationDetail: undefined,
+    })) });
   } catch (error) {
     console.error("[GET /api/tickets/return-requests]", error);
     return NextResponse.json({ error: "Unable to load return requests." }, { status: 500 });

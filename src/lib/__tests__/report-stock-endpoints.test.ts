@@ -55,8 +55,8 @@ test("report endpoints expose historical, shift-scoped stock and finalized-sales
   let session: { storeId: string; storeName: string } | null = null;
   let shifts: Array<Omit<ReturnType<typeof shift>, "closedAt"> & { closedAt: Date | null }> = [example];
   const inventoryPacks = [
-    { serialNumber: "000123", game: { gameNumber: "0042", name: "Lucky Game", price: "5.00" }, status: "BACK_STOCK", ticketPrice: "5.00", ticketQuantity: 150, cost: "712.50", retailValue: "750.00", receivedAt: new Date("2026-10-01T08:00:00Z") },
-    { serialNumber: "000124", game: { gameNumber: "0019", name: "Other Game", price: "2.00" }, status: "BACK_STOCK", ticketPrice: "2.00", ticketQuantity: 300, cost: "570.00", retailValue: "600.00", receivedAt: new Date("2026-10-02T08:00:00Z") },
+    { serialNumber: "000123", game: { gameNumber: "0042", name: "Lucky Game", price: "5.00" }, status: "BACK_STOCK", ticketPrice: "5.00", ticketQuantity: 150, cost: "712.50", retailValue: "750.00", receivedAt: new Date("2026-10-01T08:00:00Z"), activatedAt: null },
+    { serialNumber: "000124", game: { gameNumber: "0019", name: "Other Game", price: "2.00" }, status: "BACK_STOCK", ticketPrice: "2.00", ticketQuantity: 300, cost: "570.00", retailValue: "600.00", receivedAt: new Date("2026-10-02T08:00:00Z"), activatedAt: new Date("2026-10-03T08:00:00Z") },
   ];
   const queries: Array<{ where: Record<string, unknown>; include: { lines: { include: { pack: { include: { game: { select: Record<string, boolean> } } } } } } }> = [];
   const fakePrisma = {
@@ -121,10 +121,13 @@ test("report endpoints expose historical, shift-scoped stock and finalized-sales
     assert.equal(response.status, 200);
     const rows = parseCSV(await response.text());
     assert.equal(rows[0][2], "Game Name");
-    assert.deepEqual(rows.at(-1), ["", "", "Total packs: 2", "", "", "", "", "", ""]);
+    assert.deepEqual(rows.at(-1), ["", "", "Total packs: 2", "", "", "", "", "", "", ""]);
     assert.equal(rows[1][5], "150");
     assert.equal(rows[2][5], "300");
     assert.equal(rows[1][8], "Oct 1, 2026, 3:00 AM");
+    assert.equal(rows[0][9], "Activation Date/Timestamp");
+    assert.equal(rows[1][9], "Not activated");
+    assert.equal(rows[2][9], "Oct 3, 2026, 3:00 AM");
   });
 
   await context.test("three-game example is 450 opening / 50 tracked / 400 ending / $250 value / $237.50 cost", async () => {

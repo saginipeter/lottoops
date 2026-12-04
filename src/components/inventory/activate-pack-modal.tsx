@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
 import { InvoiceUpload } from "@/components/receive/invoice-upload";
+import { isValidActivationNumber } from "@/lib/scanner-validation";
 
 interface ActivatePackModalProps {
   pack: Pack | null;
@@ -50,6 +51,12 @@ export function ActivatePackModal({
 
       if (!selectedSlotId) {
         setError("Please select a display.");
+        return;
+      }
+
+      if (activationNumber && !isValidActivationNumber(activationNumber)) {
+        setActivationNumber("");
+        setError("Activation number must contain exactly 19 digits.");
         return;
       }
 
@@ -133,10 +140,14 @@ export function ActivatePackModal({
             <input
               type="text"
               value={activationNumber}
-              onChange={(e) => setActivationNumber(e.target.value)}
-              placeholder="e.g., ACT-2024-001"
+              onChange={(e) => setActivationNumber(e.target.value.replace(/\D/g, ""))}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
+              placeholder="Enter the 19-digit activation number."
               className="w-full rounded-lg border px-4 py-2"
             />
+            <p className="operator-guidance-hint mt-2">Enter the 19-digit activation number.</p>
           </div>
 
           {/* Activation Receipt Photo */}
