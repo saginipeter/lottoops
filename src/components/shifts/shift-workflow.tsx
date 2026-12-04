@@ -58,6 +58,7 @@ export function ShiftWorkflow({
   const [registerScratchOffSales, setRegisterScratchOffSales] = useState("");
   const [closed, setClosed] = useState(false);
   const endingRequestRef = useRef(false);
+  const auditRequestRef = useRef(false);
 
   const refreshAudit = useCallback(async (): Promise<AuditSnapshot | null> => {
     const auditId = shift.inventoryAudit?.id;
@@ -136,7 +137,8 @@ export function ShiftWorkflow({
     }
   }, [finishEndingAudit, shiftUrl, snapshot, step]);
 
-  async function submitAuditScan(value = barcode) {
+  const submitAuditScan = useCallback(async (value: string) => {
+    if (auditRequestRef.current) return;
     const normalized = value.trim().replace(/\D/g, "");
     setBarcode("");
     setMessage("");
@@ -151,6 +153,7 @@ export function ShiftWorkflow({
       return;
     }
 
+    auditRequestRef.current = true;
     setLoading(true);
     try {
       const response = await fetch("/api/inventory-audits/scan", {
@@ -170,8 +173,15 @@ export function ShiftWorkflow({
     } finally {
       setBarcode("");
       setLoading(false);
+      auditRequestRef.current = false;
     }
-  }
+  }, [auditPhase, refreshAudit, shift.inventoryAudit?.id]);
+
+  useEffect(() => {
+    if ((step !== "beginning" && step !== "ending") || !snapshot || loading || !/^\d{14}$/.test(barcode)) return;
+    const timeout = window.setTimeout(() => { void submitAuditScan(barcode); }, 120);
+    return () => window.clearTimeout(timeout);
+  }, [barcode, loading, snapshot, step, submitAuditScan]);
 
   async function closeShift() {
     if (registerScratchOffSales === "" || !Number.isFinite(Number(registerScratchOffSales)) || Number(registerScratchOffSales) < 0) {
@@ -246,7 +256,7 @@ export function ShiftWorkflow({
               value={barcode}
               onChange={(event) => setBarcode(event.target.value.replace(/\D/g, ""))}
               onPaste={(event) => { event.preventDefault(); setBarcode(event.clipboardData.getData("text").replace(/\D/g, "")); }}
-              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void submitAuditScan(); } }}
+              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void submitAuditScan(barcode); } }}
               inputMode="numeric"
               autoComplete="off"
               autoFocus
@@ -255,7 +265,7 @@ export function ShiftWorkflow({
               aria-label={`${heading} barcode`}
               className="min-h-14 min-w-0 border-2 border-slate-300 px-4 font-mono text-lg tracking-wider outline-none focus:border-[#087da8] disabled:bg-slate-100"
             />
-            <button type="button" onClick={() => { void submitAuditScan(); }} disabled={loading || !snapshot || !barcode.trim()} className="inline-flex min-h-14 items-center justify-center gap-2 bg-[#087da8] px-6 text-base font-black text-white hover:bg-[#066989] disabled:cursor-not-allowed disabled:bg-slate-300">
+            <button type="button" onClick={() => { void submitAuditScan(barcode); }} disabled={loading || !snapshot || !barcode.trim()} className="inline-flex min-h-14 items-center justify-center gap-2 bg-[#087da8] px-6 text-base font-black text-white hover:bg-[#066989] disabled:cursor-not-allowed disabled:bg-slate-300">
               {loading ? <LoaderCircle size={19} className="animate-spin" /> : <ScanLine size={19} />}
               {loading ? "Checking scan…" : `Record ${step === "beginning" ? "Beginning" : "Ending"} Scan`}
             </button>

@@ -51,6 +51,15 @@ test("shift routes expose the exclusive audit steps and exact completion prompts
   assert.match(posPage, />\s*Close Shift\s*</);
 });
 
+test("complete audit barcodes auto-submit without requiring Enter", () => {
+  const workflow = readFileSync("src/components/shifts/shift-workflow.tsx", "utf8");
+
+  assert.match(workflow, /!\/\^\\d\{14\}\$\/.test\(barcode\)/);
+  assert.match(workflow, /setTimeout\(\(\) => \{ void submitAuditScan\(barcode\); \}, 120\)/);
+  assert.match(workflow, /const auditRequestRef = useRef\(false\)/);
+  assert.match(workflow, /if \(auditRequestRef\.current\) return/);
+});
+
 test("closed shift route reload preserves the finalized report and logout screen", () => {
   const page = readFileSync("src/app/(dashboard)/shifts/page.tsx", "utf8");
   const workflow = readFileSync("src/components/shifts/shift-workflow.tsx", "utf8");
