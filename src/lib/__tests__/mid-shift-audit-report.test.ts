@@ -45,6 +45,22 @@ test("mid-shift snapshot sorts Display # numerically without changing stored lab
   assert.deepEqual(rows.map((row) => row[0]), ["01", "2", "10"]);
 });
 
+test("closed-shift audit report identifies terminal and uses saved historical readings without provisional language", () => {
+  const value = snapshot();
+  value.shift = { ...value.shift, shiftNumber: 1, terminalId: "T2", status: "CLOSED", closedAt: "2026-11-08T16:00:00.000Z" };
+  value.audit = { ...value.audit, status: "COMPLETED", endedAt: "2026-11-08T15:55:00.000Z", endedBy: "Closing operator" };
+  const document = buildMidShiftAuditSnapshotDocument(value);
+  const serialized = JSON.stringify(document);
+  assert.equal(document.metadata?.find((item) => item.label === "Terminal")?.value, "T2");
+  assert.equal(document.metadata?.find((item) => item.label === "Shift closed")?.value, "Nov 8, 2026, 10:00 AM");
+  assert.equal(document.sections[0].title, "Recorded Physical Inventory Audit");
+  assert.equal(document.sections[0].columns[6], "Closing expected");
+  assert.equal(document.sections[0].columns[8], "Closing variance");
+  assert.doesNotMatch(serialized, /Snapshot generated at|provisional/i);
+  assert.match(document.notes?.join(" ") ?? "", /recorded for the selected closed shift/);
+  assert.match(document.notes?.join(" ") ?? "", /does not replace the finalized shift ticket-tracking/);
+});
+
 test("snapshot loader requests a fresh no-store snapshot for each call", async (context) => {
   let calls = 0;
   context.mock.method(globalThis, "fetch", async (url: string | URL | Request, init?: RequestInit) => {

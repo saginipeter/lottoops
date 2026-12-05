@@ -9,8 +9,17 @@ interface AuditSnapshotLine {
   packId: string;
   slotNumber: string;
   expectedTicket: number;
+  endingExpectedTicket: number | null;
   beginningPhysicalTicket: number | null;
   endingPhysicalTicket: number | null;
+  variance: number | null;
+  pack: { serialNumber: string; firstOrLastTicket: string | null; game: { name: string } } | null;
+}
+
+interface HistoricalShiftLine {
+  packId: string;
+  slotNumber: string;
+  pack: { serialNumber: string; firstOrLastTicket: string | null; game: { name: string } };
 }
 
 interface ActiveDisplaySlot {
@@ -53,17 +62,25 @@ export async function GET(
           select: {
             id: true,
             shiftNumber: true,
+            terminalId: true,
             status: true,
             openedAt: true,
+            closedAt: true,
             openedBy: { select: { name: true } },
+            lines: {
+              include: { pack: { select: { serialNumber: true, firstOrLastTicket: true, game: { select: { name: true } } } } },
+            },
           },
         },
         lines: { select: {
           packId: true,
           slotNumber: true,
           expectedTicket: true,
+          endingExpectedTicket: true,
           beginningPhysicalTicket: true,
           endingPhysicalTicket: true,
+          variance: true,
+          pack: { select: { serialNumber: true, firstOrLastTicket: true, game: { select: { name: true } } } },
         } },
       },
     }) as {
@@ -73,7 +90,7 @@ export async function GET(
       endedAt: Date | null;
       begunBy: { name: string };
       endedBy: { name: string } | null;
-      shift: { id: string; shiftNumber: number | null; status: string; openedAt: Date; openedBy: { name: string } };
+      shift: { id: string; shiftNumber: number | null; terminalId: string | null; status: string; openedAt: Date; closedAt: Date | null; openedBy: { name: string }; lines: HistoricalShiftLine[] };
       lines: AuditSnapshotLine[];
     } | null;
 
@@ -81,8 +98,56 @@ export async function GET(
     if ((session.role === "EMPLOYEE" || session.role === "SHIFT_LEAD") && session.shiftId !== audit.shift.id) {
       return NextResponse.json({ error: "You can only print an audit snapshot for your assigned numbered shift." }, { status: 403 });
     }
+    const generatedAt = new Date();
+    if (audit.shift.status === "CLOSED") {
+      const linesByPack = new Map(audit.lines.map((line) => [line.packId, line]));
+      const shiftLinesByPack = new Map(audit.shift.lines.map((line) => [line.packId, line]));
+      const packIds = new Set([...shiftLinesByPack.keys(), ...linesByPack.keys()]);
+      const activePacks = Array.from(packIds).flatMap((packId) => {
+        const line = linesByPack.get(packId);
+        const shiftLine = shiftLinesByPack.get(packId);
+        const pack = shiftLine?.pack ?? line?.pack;
+        if (!pack) return [];
+        return [{
+          display: line?.slotNumber ?? shiftLine?.slotNumber ?? "—",
+          pack: pack.serialNumber,
+          game: pack.game.name,
+          direction: pack.firstOrLastTicket === "LAST" ? "LAST" : "FIRST",
+          openingExpectedTicket: line?.expectedTicket ?? null,
+          openingPhysicalTicket: line?.beginningPhysicalTicket ?? null,
+          currentExpectedTicket: line?.endingExpectedTicket ?? null,
+          closingPhysicalTicket: line?.endingPhysicalTicket ?? null,
+          provisionalVariance: line?.variance ?? null,
+          scanStatus: !line ? "Audit line not recorded" : line.endingPhysicalTicket == null ? "Closing scan needed" : "Recorded",
+        }];
+      }).sort((left, right) => compareDisplayNumberLabels(left.display, right.display) || left.pack.localeCompare(right.pack, undefined, { numeric: true }));
+
+      return NextResponse.json({
+        generatedAt: generatedAt.toISOString(),
+        storeName: session.storeName,
+        shift: {
+          id: audit.shift.id,
+          shiftNumber: audit.shift.shiftNumber,
+          terminalId: audit.shift.terminalId,
+          status: audit.shift.status,
+          openedAt: audit.shift.openedAt.toISOString(),
+          closedAt: audit.shift.closedAt?.toISOString() ?? null,
+          openedBy: audit.shift.openedBy.name,
+        },
+        audit: {
+          id: audit.id,
+          status: audit.status,
+          begunAt: audit.begunAt.toISOString(),
+          begunBy: audit.begunBy.name,
+          endedAt: audit.endedAt?.toISOString() ?? null,
+          endedBy: audit.endedBy?.name ?? null,
+        },
+        activeDisplayCount: activePacks.length,
+        activePacks,
+      }, { headers: { "Cache-Control": "no-store, max-age=0", Pragma: "no-cache" } });
+    }
     if (audit.shift.status !== "OPEN") {
-      return NextResponse.json({ error: "This shift is closed; use its finalized shift report." }, { status: 409 });
+      return NextResponse.json({ error: "This shift is unavailable for audit reporting." }, { status: 409 });
     }
 
     const displaySlots = await prisma.displaySlot.findMany({
@@ -105,7 +170,6 @@ export async function GET(
     }) as ActiveDisplaySlot[];
 
     const linesByPack = new Map(audit.lines.map((line) => [line.packId, line]));
-    const generatedAt = new Date();
     const activePacks = displaySlots.flatMap((slot) => {
       if (!slot.pack || !slot.packId) return [];
       const line = linesByPack.get(slot.packId);
@@ -142,8 +206,10 @@ export async function GET(
       shift: {
         id: audit.shift.id,
         shiftNumber: audit.shift.shiftNumber,
+        terminalId: audit.shift.terminalId,
         status: audit.shift.status,
         openedAt: audit.shift.openedAt.toISOString(),
+        closedAt: audit.shift.closedAt?.toISOString() ?? null,
         openedBy: audit.shift.openedBy.name,
       },
       audit: {
