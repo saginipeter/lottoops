@@ -16,9 +16,9 @@ function snapshot(): MidShiftAuditSnapshot {
   };
 }
 
-test("mid-shift print document labels live values provisional and never calls them final sales or close data", () => {
+test("physical inventory report labels live values provisional and never calls them final sales or close data", () => {
   const document = buildMidShiftAuditSnapshotDocument(snapshot());
-  assert.equal(document.title, "Mid-Shift Audit Snapshot");
+  assert.equal(document.title, "Physical Inventory Audit Report");
   assert.equal(document.metadata?.find((item) => item.label === "Shift status")?.value, "OPEN");
   assert.equal(document.metadata?.find((item) => item.label === "Shift")?.value, "Shift 2");
   assert.equal(document.metadata?.find((item) => item.label === "Shift opened")?.value, "Nov 8, 2026, 2:00 AM");

@@ -47,7 +47,7 @@ export function buildMidShiftAuditSnapshotDocument(snapshot: MidShiftAuditSnapsh
     : [["—", "—", "—", "—", "—", "—", "—", "—", "—", "No active display packs in scope"]];
 
   return {
-    title: "Mid-Shift Audit Snapshot",
+    title: "Physical Inventory Audit Report",
     subtitle: snapshot.storeName,
     paper: "A4",
     metadata: [

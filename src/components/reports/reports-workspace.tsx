@@ -20,9 +20,10 @@ import { ReceivingShipmentsReport } from "@/components/reports/receiving-shipmen
 import { StateReportsUploader } from "@/components/owner/state-reports-uploader";
 import { ReportDateFilter, type ReportDateRangeValue } from "@/components/reports/report-date-filter";
 import { TicketStatusLookupReport } from "@/components/reports/ticket-status-lookup-report";
+import { PhysicalInventoryAuditReport } from "@/components/reports/physical-inventory-audit-report";
 
 type Role = "OWNER" | "MANAGER" | "EMPLOYEE" | "SHIFT_LEAD" | "PLATFORM_ADMIN" | "AUDITOR";
-type ReportKey = "shift-sales" | "activity" | "inventory" | "back-stock-summary" | "inventory-aging" | "discrepancies" | "corrections" | "lifecycle" | "exceptions" | "ai-review" | "whatsapp" | "ticket-reports" | "ticket-status" | "returns" | "shipment-overrides" | "receiving-shipments" | "state-uploads";
+type ReportKey = "shift-sales" | "activity" | "inventory" | "back-stock-summary" | "physical-inventory" | "inventory-aging" | "discrepancies" | "corrections" | "lifecycle" | "exceptions" | "ai-review" | "whatsapp" | "ticket-reports" | "ticket-status" | "returns" | "shipment-overrides" | "receiving-shipments" | "state-uploads";
 
 interface ReportOption {
   key: ReportKey;
@@ -41,6 +42,7 @@ const reportOptions: ReportOption[] = [
   { key: "activity", label: "Activity Report", description: "Understand who changed what, when, and from which store.", group: "Ticket Tracking & Operations", icon: History },
   { key: "inventory", label: "Inventory Status", description: "Current stock, active displays, and pack-level inventory posture.", group: "Inventory", icon: Package },
   { key: "back-stock-summary", label: "Back Stock Summary", description: "Total back-stock pack count, 100% retail value, and 95% cost payout.", group: "Inventory", icon: Package },
+  { key: "physical-inventory", label: "Physical Inventory Audit", description: "Preview or print live opening and closing physical ticket counts for an open shift.", group: "Inventory", icon: Package, minimumRole: "MANAGER" },
   { key: "inventory-aging", label: "Inventory Aging", description: "Identify stock that has remained in inventory too long.", group: "Inventory", icon: Store },
   { key: "discrepancies", label: "Discrepancies", description: "Review unresolved stock and sequence discrepancies.", group: "Controls", icon: ShieldAlert },
   { key: "corrections", label: "Manager Corrections", description: "Review protected overrides and manager-authorized corrections.", group: "Controls", icon: RefreshCw, minimumRole: "MANAGER" },
@@ -100,6 +102,7 @@ export function ReportsWorkspace({ role }: { role: Role }) {
       case "activity": return <ActivityReport dateRange={dateRange} />;
       case "inventory": return <InventoryStatusReport dateRange={dateRange} />;
       case "back-stock-summary": return <BackStockSummaryReport />;
+      case "physical-inventory": return <PhysicalInventoryAuditReport />;
       case "inventory-aging": return <InventoryAgingReport dateRange={dateRange} />;
       case "discrepancies": return <DiscrepancyReport dateRange={dateRange} />;
       case "corrections": return <CorrectionReport dateRange={dateRange} />;
@@ -141,7 +144,7 @@ export function ReportsWorkspace({ role }: { role: Role }) {
         </div>
         {favorites.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3"><span className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">Quick access</span>{favorites.map((key) => { const option = available.find((item) => item.key === key); return option ? <button key={key} type="button" onClick={() => setSelected(key)} className={`border px-3 py-2 text-xs font-bold ${selected === key ? "border-[#087da8] bg-[#e0f6fc] text-[#087da8]" : "border-slate-200 text-slate-600 hover:border-[#087da8]"}`}>{option.label}</button> : null; })}</div>}
       </section>
-      {current.key !== "back-stock-summary" && <ReportDateFilter value={dateRange} onChange={setDateRange} />}
+      {current.key !== "back-stock-summary" && current.key !== "physical-inventory" && <ReportDateFilter value={dateRange} onChange={setDateRange} />}
       <section aria-labelledby="selected-report-title">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3 border-l-4 border-[#087da8] bg-[#17233f] px-4 py-3 text-white sm:items-center">
           <div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center bg-[#087da8] text-white"><Icon size={18} /></span><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#8be2ff]">{current.group}</p><h2 id="selected-report-title" className="truncate text-lg font-black">{current.label}</h2></div></div>
