@@ -59,6 +59,29 @@ export function ShiftWorkflow({
   const [closed, setClosed] = useState(false);
   const endingRequestRef = useRef(false);
   const auditRequestRef = useRef(false);
+  const auditInputRef = useRef<HTMLInputElement>(null);
+  const refocusAuditInput = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const input = auditInputRef.current;
+      if (input && !input.disabled && document.visibilityState === "visible") input.focus({ preventScroll: true });
+    });
+  }, []);
+
+  useEffect(() => {
+    refocusAuditInput();
+    const restoreFocus = () => refocusAuditInput();
+    const onVisibilityChange = () => { if (document.visibilityState === "visible") restoreFocus(); };
+    window.addEventListener("focus", restoreFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("focus", restoreFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [refocusAuditInput]);
+
+  useEffect(() => {
+    if ((step === "beginning" || step === "ending") && !loading) refocusAuditInput();
+  }, [loading, refocusAuditInput, snapshot, step]);
 
   const refreshAudit = useCallback(async (): Promise<AuditSnapshot | null> => {
     const auditId = shift.inventoryAudit?.id;
@@ -145,6 +168,7 @@ export function ShiftWorkflow({
     setError("");
     if (normalized.length !== 14) {
       setError("Scan the complete 14-digit ticket barcode. No audit scan was recorded.");
+      refocusAuditInput();
       return;
     }
     const auditId = shift.inventoryAudit?.id;
@@ -164,6 +188,7 @@ export function ShiftWorkflow({
       const data = await response.json().catch(() => ({})) as { error?: string; variance?: number; scannedSoldTicket?: boolean };
       if (!response.ok) {
         setError(data.error ?? "The barcode was not recorded. Scan the correct active display pack.");
+        refocusAuditInput();
         return;
       }
       setMessage("Audit scan recorded successfully.");
@@ -171,11 +196,11 @@ export function ShiftWorkflow({
     } catch {
       setError("Unable to connect. The barcode was not recorded; scan again when the connection is restored.");
     } finally {
-      setBarcode("");
       setLoading(false);
       auditRequestRef.current = false;
+      refocusAuditInput();
     }
-  }, [auditPhase, refreshAudit, shift.inventoryAudit?.id]);
+  }, [auditPhase, refocusAuditInput, refreshAudit, shift.inventoryAudit?.id]);
 
   useEffect(() => {
     if ((step !== "beginning" && step !== "ending") || !snapshot || loading || !/^\d{14}$/.test(barcode)) return;
@@ -245,7 +270,7 @@ export function ShiftWorkflow({
             {snapshot.activePacks.map((pack) => {
               const scanned = step === "beginning" ? pack.beginningPhysicalTicket != null : pack.endingPhysicalTicket != null;
               return <li key={pack.packId} className="flex items-center justify-between gap-3 px-3 py-3 text-sm">
-                <span className="min-w-0"><span className="font-black">Display {pack.slotNumber}</span><span className="ml-2 text-slate-600">{pack.gameName} · Pack {pack.serialNumber}</span></span>
+                <span className="min-w-0"><span className="font-black">Display {String(pack.slotNumber).padStart(2, "0")}</span><span className="ml-2 text-slate-600">{pack.gameName} · Pack {pack.serialNumber}</span></span>
                 <span className={scanned ? "shrink-0 font-bold text-emerald-700" : "shrink-0 font-bold text-amber-700"}>{scanned ? "Scanned" : "Scan required"}</span>
               </li>;
             })}
@@ -253,6 +278,7 @@ export function ShiftWorkflow({
           {snapshot && snapshot.activePacks.length === 0 && <p className="mt-5 border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">There are no active display packs requiring an audit scan.</p>}
           {!phaseComplete && <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <input
+              ref={auditInputRef}
               value={barcode}
               onChange={(event) => setBarcode(event.target.value.replace(/\D/g, ""))}
               onPaste={(event) => { event.preventDefault(); setBarcode(event.clipboardData.getData("text").replace(/\D/g, "")); }}
@@ -260,7 +286,7 @@ export function ShiftWorkflow({
               inputMode="numeric"
               autoComplete="off"
               autoFocus
-              disabled={loading || !snapshot}
+              disabled={!snapshot}
               placeholder="Scan or enter the complete 14-digit ticket barcode"
               aria-label={`${heading} barcode`}
               className="min-h-14 min-w-0 border-2 border-slate-300 px-4 font-mono text-lg tracking-wider outline-none focus:border-[#087da8] disabled:bg-slate-100"
