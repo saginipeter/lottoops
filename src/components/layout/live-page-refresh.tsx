@@ -8,7 +8,10 @@ export function LivePageRefresh({ intervalMs = 4000 }: { intervalMs?: number }) 
 
   useEffect(() => {
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
+      const activeElement = document.activeElement;
+      const scannerOrFormInputIsActive = activeElement instanceof HTMLElement
+        && activeElement.matches("input, textarea, select, [contenteditable='true']");
+      if (document.visibilityState === "visible" && !scannerOrFormInputIsActive) {
         router.refresh();
       }
     }, intervalMs);

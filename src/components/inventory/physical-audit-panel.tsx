@@ -72,11 +72,33 @@ export default function PhysicalAuditPanel({ shiftId, audit, activeDisplayPackId
   const [barcode, setBarcode] = useState("");
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">("success");
+  const [scanLoading, setScanLoading] = useState(false);
   const [localLines, setLocalLines] = useState<AuditLine[]>(audit?.lines ?? []);
   const [livePacks, setLivePacks] = useState<LiveAuditPack[]>([]);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [liveUpdatedAt, setLiveUpdatedAt] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const scanRequestRef = useRef(false);
+  const refocusAuditInput = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const input = inputRef.current;
+      if (input && !input.disabled && document.visibilityState === "visible") input.focus({ preventScroll: true });
+    });
+  }, []);
+  useEffect(() => {
+    refocusAuditInput();
+    const restoreFocus = () => refocusAuditInput();
+    const onVisibilityChange = () => { if (document.visibilityState === "visible") restoreFocus(); };
+    window.addEventListener("focus", restoreFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("focus", restoreFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [refocusAuditInput]);
+  useEffect(() => {
+    if (!scanLoading) refocusAuditInput();
+  }, [audit?.id, audit?.status, phase, refocusAuditInput, scanLoading]);
   useEffect(() => setLocalLines(audit?.lines ?? []), [audit]);
   const loadLiveAudit = useCallback(async () => {
     if (!audit?.id || audit.status !== "OPEN") return;
@@ -151,26 +173,54 @@ export default function PhysicalAuditPanel({ shiftId, audit, activeDisplayPackId
     window.location.reload();
   }
 
-  async function scan(value = barcode) {
-    if (!value.trim() || !audit) return;
-    const response = await fetch("/api/inventory-audits/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ auditId: audit.id, serialNumber: value.trim(), phase }) });
-    const data = await response.json();
-    setMessageType(response.ok ? "success" : "error");
-    setMessage(response.ok
-      ? `Audit scan recorded. Variance: ${Number(data.variance) > 0 ? "+" : ""}${data.variance ?? 0}.${data.scannedSoldTicket ? " Previously tracked ticket excluded from remaining inventory." : ""}`
-      : data.error ?? "Unable to record audit scan.");
-    if (response.ok) {
-      setLocalLines((current) => {
-        const index = current.findIndex((line) => line.id === data.id);
-        if (index === -1) return [...current, data];
-        return current.map((line) => line.id === data.id || line.packId === data.packId ? data : line);
-      });
-      setLivePacks((current) => current.map((pack) => pack.packId === data.packId ? { ...pack, ...data, lineId: data.id } : pack));
-      setBarcode("");
-      router.refresh();
+  const scan = useCallback(async (value = barcode) => {
+    if (!value.trim() || !audit || scanRequestRef.current) return;
+    const normalized = value.trim().replace(/\D/g, "");
+    setBarcode("");
+    setMessage("");
+    if (!/^\d{14}$/.test(normalized)) {
+      setMessageType("error");
+      setMessage("Scan the complete 14-digit ticket barcode. No audit scan was recorded.");
+      refocusAuditInput();
+      return;
     }
-    inputRef.current?.focus();
-  }
+
+    scanRequestRef.current = true;
+    setScanLoading(true);
+    try {
+      const response = await fetch("/api/inventory-audits/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ auditId: audit.id, serialNumber: normalized, phase }) });
+      const data = await response.json().catch(() => ({})) as AuditLine & { error?: string; variance?: number; scannedSoldTicket?: boolean };
+      setMessageType(response.ok ? "success" : "error");
+      setMessage(response.ok
+        ? `Audit scan recorded. Variance: ${Number(data.variance) > 0 ? "+" : ""}${data.variance ?? 0}.${data.scannedSoldTicket ? " Previously tracked ticket excluded from remaining inventory." : ""}`
+        : data.error ?? "Unable to record audit scan.");
+      if (response.ok) {
+        setLocalLines((current) => {
+          const index = current.findIndex((line) => line.id === data.id);
+          if (index === -1) return [...current, data];
+          return current.map((line) => line.id === data.id || line.packId === data.packId ? data : line);
+        });
+        setLivePacks((current) => current.map((pack) => pack.packId === data.packId ? { ...pack, ...data, lineId: data.id } : pack));
+        const physicalTicketField = phase === "beginning" ? "beginningPhysicalTicket" : "endingPhysicalTicket";
+        const phaseCompleteAfterScan = activePackIds.every((packId) => packId === data.packId
+          || lines.some((line) => line.packId === packId && line[physicalTicketField] != null));
+        if (phaseCompleteAfterScan) router.refresh();
+      }
+    } catch {
+      setMessageType("error");
+      setMessage("Unable to connect. The audit scan was not recorded; scan again when the connection is restored.");
+    } finally {
+      setScanLoading(false);
+      scanRequestRef.current = false;
+      refocusAuditInput();
+    }
+  }, [activePackIds, audit, barcode, lines, phase, refocusAuditInput, router]);
+
+  useEffect(() => {
+    if (!audit || audit.status !== "OPEN" || scanLoading || !/^\d{14}$/.test(barcode)) return;
+    const timeout = window.setTimeout(() => { void scan(barcode); }, 120);
+    return () => window.clearTimeout(timeout);
+  }, [audit, barcode, scan, scanLoading]);
 
   return (
     <Panel className="p-4">
@@ -181,9 +231,23 @@ export default function PhysicalAuditPanel({ shiftId, audit, activeDisplayPackId
       {audit && audit.status === "OPEN" && <>
         <div className="mt-3 flex flex-wrap items-center gap-2"><Button size="sm" className={beginningComplete ? "!border-emerald-700 !bg-emerald-700 !text-white hover:!bg-emerald-800" : "!border-red-700 !bg-red-700 !text-white hover:!bg-red-800"} onClick={() => setPhase("beginning")}>Opening Audit · {beginningComplete ? "Complete" : "Required"}</Button><Button size="sm" className={closingComplete ? "!border-emerald-700 !bg-emerald-700 !text-white hover:!bg-emerald-800" : "!border-red-700 !bg-red-700 !text-white hover:!bg-red-800"} disabled={!beginningComplete} onClick={() => setPhase("ending")}>Closing Audit · {closingComplete ? "Scans complete" : "Required"}</Button><span className={`text-sm font-medium ${scanned === activeCount ? "text-emerald-700" : "text-text-secondary"}`}>{phase === "beginning" ? "Opening" : "Closing"}: {scanned}/{activeCount} Scanned{scanned === activeCount ? " (Complete)" : ""}</span><span className="text-[11px] text-text-tertiary">{liveLoaded ? `Live list · updated ${liveUpdatedAt ? new Date(liveUpdatedAt).toLocaleTimeString() : "now"}` : "Loading active displays…"}</span></div>
         {!beginningComplete && <p className="operator-guidance-hint mt-3 border border-amber-300 bg-amber-50 p-3 text-amber-900">Complete the Opening Audit first. The Closing Audit becomes available afterward.</p>}
-        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]"><input ref={inputRef} autoFocus value={barcode} inputMode="numeric" onChange={(event) => setBarcode(event.target.value.replace(/\D/g, ""))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void scan(); } }} placeholder={phase === "beginning" ? "Scan the current ticket for the Opening Audit" : "Scan the current ticket for the Closing Audit"} className="min-w-0 rounded-md border-2 border-border px-3 py-3 font-mono text-lg tracking-wider" /><Button onClick={() => { void scan(); }} disabled={!barcode.trim()}>Record {phase === "beginning" ? "Opening" : "Closing"} Scan</Button></div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
+          <input
+            ref={inputRef}
+            autoFocus
+            value={barcode}
+            inputMode="numeric"
+            onChange={(event) => setBarcode(event.target.value.replace(/\D/g, ""))}
+            onPaste={(event) => { event.preventDefault(); setBarcode(event.clipboardData.getData("text").replace(/\D/g, "")); }}
+            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void scan(barcode); } }}
+            placeholder={phase === "beginning" ? "Scan the current ticket for the Opening Audit" : "Scan the current ticket for the Closing Audit"}
+            aria-label={`${phase === "beginning" ? "Opening" : "Closing"} physical audit barcode`}
+            className="min-w-0 rounded-md border-2 border-border px-3 py-3 font-mono text-lg tracking-wider"
+          />
+          <Button onClick={() => { void scan(barcode); }} disabled={scanLoading || !barcode.trim()}>Record {phase === "beginning" ? "Opening" : "Closing"} Scan</Button>
+        </div>
         <p className="operator-guidance mt-3 p-3">{phase === "beginning" ? "Opening Audit: record the ticket currently on each display before ticket tracking begins." : "Closing Audit: record the ticket currently on each display before closing the shift."} Use one complete 14-digit ticket barcode.</p>
-        <PhoneBarcodeScanner key={`${audit.id}-${phase}`} onScan={(value) => { setBarcode(value); void scan(value); }} />
+        <PhoneBarcodeScanner key={`${audit.id}-${phase}`} disabled={scanLoading} onScan={(value) => { setBarcode(""); void scan(value); }} />
       </>}
       {lines.length > 0 && <div className="mt-4 overflow-x-auto">
         <table className="w-full text-left text-xs" aria-label="Physical audit inventory counts">
