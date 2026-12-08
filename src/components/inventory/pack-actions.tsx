@@ -104,6 +104,11 @@ export function PackActions({
         return;
       }
 
+      const currentDisplay = pack.slot?.slotNumber ? `Display ${pack.slot.slotNumber}` : "the current display";
+      if (!window.confirm(`Move pack ${pack.packNumber ?? pack.serialNumber} from ${currentDisplay} to Display ${targetSlot.slotNumber}?`)) {
+        return;
+      }
+
       const moveRes = await fetch("/api/packs/active/remove", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

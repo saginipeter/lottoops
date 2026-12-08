@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronDown, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatTicketReturnDisplayNumber } from "@/lib/ticket-return";
 
 interface ReturnedPack {
@@ -16,15 +19,99 @@ interface ReturnedPack {
   removalReasonText?: string | null;
   removalReasonAt?: string | Date | null;
   activeRemovalReasonAt?: string | Date | null;
+  activeRemovalReversedAt?: string | Date | null;
+  activeRemovalSourceSlotId?: string | null;
   displayNumber: string | null;
+  slot?: { id: string; slotNumber: string } | null;
   game: { name: string };
 }
 
 interface ReturnedTicketsListProps {
   packs: ReturnedPack[];
+  canRestore: boolean;
+  slots: Array<{ id: string; slotNumber: string; occupied: boolean }>;
 }
 
-export function ReturnedTicketsList({ packs }: ReturnedTicketsListProps) {
+function RestorePackAction({
+  pack,
+  slots,
+}: {
+  pack: ReturnedPack;
+  slots: Array<{ id: string; slotNumber: string; occupied: boolean }>;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [slotId, setSlotId] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const preferredSlotId = pack.activeRemovalSourceSlotId ?? "";
+  const currentSlotId = pack.slot?.id;
+  const availableSlots = slots.filter((slot) => !slot.occupied || slot.id === currentSlotId);
+  const selectedSlotId = slotId || (availableSlots.some((slot) => slot.id === preferredSlotId) ? preferredSlotId : "");
+
+  async function restore() {
+    if (!selectedSlotId) {
+      setError("Choose an available display before restoring this pack.");
+      return;
+    }
+    try {
+      setLoading(true);
+      setError("");
+      const response = await fetch("/api/packs/active/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ packId: pack.id, slotId: selectedSlotId }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error ?? "Unable to restore this pack.");
+        return;
+      }
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setError("Unable to restore this pack. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => { setError(""); setOpen(true); }}>Restore</Button>
+      <Dialog open={open} onOpenChange={(next) => { if (!loading) setOpen(next); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Restore Pack to a Display</DialogTitle></DialogHeader>
+          <p className="text-sm text-text-secondary">
+            This reverses the recorded <strong>{pack.activeRemovalReason ?? "removal"}</strong> action for pack <strong>{pack.packNumber ?? pack.serialNumber}</strong>. The pack will be active on the selected display.
+          </p>
+          <label htmlFor={`restore-display-${pack.id}`} className="text-sm font-medium">Destination display</label>
+          <select
+            id={`restore-display-${pack.id}`}
+            value={selectedSlotId}
+            onChange={(event) => setSlotId(event.target.value)}
+            className="w-full rounded-lg border border-border bg-background px-3 py-2"
+          >
+            <option value="">Select a display</option>
+            {availableSlots.map((slot) => (
+              <option key={slot.id} value={slot.id}>
+                Display {slot.slotNumber}{slot.occupied ? " (currently assigned to this pack)" : ""}{slot.id === preferredSlotId ? " (original display)" : ""}
+              </option>
+            ))}
+          </select>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {availableSlots.length === 0 && <p className="text-sm text-amber-700">No display is available. Free a display, then retry.</p>}
+          <div className="flex justify-end gap-2 border-t pt-4">
+            <Button variant="secondary" disabled={loading} onClick={() => setOpen(false)}>Cancel</Button>
+            <Button disabled={loading || !selectedSlotId} onClick={() => void restore()}>{loading ? "Restoring…" : "Confirm Restore"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+export function ReturnedTicketsList({ packs, canRestore, slots }: ReturnedTicketsListProps) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState(false);
 
@@ -68,21 +155,19 @@ export function ReturnedTicketsList({ packs }: ReturnedTicketsListProps) {
               <th className="p-3 text-left">Serial</th>
               <th className="p-3 text-left">Reason</th>
               <th className="p-3 text-left">Marked Inactive</th>
+              {canRestore && <th className="p-3 text-right">Action</th>}
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-gray-500">
+                <td colSpan={canRestore ? 8 : 7} className="p-8 text-center text-gray-500">
                   No returned/inactive tickets found.
                 </td>
               </tr>
             )}
             {filtered.map((pack) => {
-              const reason =
-                pack.activeRemovalReason ??
-                pack.removalReason ??
-                "RETURNED";
+              const reason = pack.activeRemovalReason ?? pack.removalReason ?? "RETURNED";
               const reasonText =
                 pack.activeRemovalReasonText ??
                 pack.removalReasonText ??
@@ -95,7 +180,11 @@ export function ReturnedTicketsList({ packs }: ReturnedTicketsListProps) {
                 <tr key={pack.id} className="border-b">
                   <td className="p-3">
                     <span className="rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700">
-                      INACTIVE
+                      {pack.activeRemovalReversedAt
+                        ? "RESTORED"
+                        : pack.status === "ACTIVE"
+                          ? pack.slot ? "ACTIVE · REASSIGNED" : "ACTIVE · UNASSIGNED"
+                          : pack.status.replace(/_/g, " ")}
                     </span>
                   </td>
                   <td className="p-3">
@@ -112,6 +201,11 @@ export function ReturnedTicketsList({ packs }: ReturnedTicketsListProps) {
                   <td className="p-3 text-sm text-gray-600">
                     {when ? new Date(when).toLocaleString() : "—"}
                   </td>
+                  {canRestore && <td className="p-3 text-right">
+                    {pack.activeRemovalReason && !pack.activeRemovalReversedAt
+                      ? <RestorePackAction pack={pack} slots={slots} />
+                      : <span className="text-xs text-text-tertiary">—</span>}
+                  </td>}
                 </tr>
               );
             })}

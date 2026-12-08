@@ -229,6 +229,9 @@ model Pack {
   activeRemovalReason    ActiveRemovalReason?
   activeRemovalReasonText String?
   activeRemovalReasonAt  DateTime?
+  activeRemovalSourceSlotId String?
+  activeRemovalReversedAt DateTime?
+  activeRemovalReversedById String?
   reassignedToSlotId     String?
    
   slot                   DisplaySlot?
@@ -243,6 +246,7 @@ model Pack {
 
   @@unique([storeId, serialNumber])
   @@index([storeId, status])
+  @@index([storeId, activeRemovalReversedAt], map: "packs_store_active_removal_reversed_at_idx")
   @@index([storeId, sequenceLocked])
   @@index([shipmentId])
   @@map("packs")

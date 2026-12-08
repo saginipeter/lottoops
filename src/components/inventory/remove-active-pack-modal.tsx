@@ -10,12 +10,16 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogClose,
 } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
 
+type PackForRemoval = Pack & {
+  game?: { name?: string };
+  slot?: { slotNumber?: string } | null;
+};
+
 interface RemoveActivePackModalProps {
-  pack: Pack | null;
+  pack: PackForRemoval | null;
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
@@ -34,68 +38,86 @@ export function RemoveActivePackModal({
   const [reassignToSlotId, setReassignToSlotId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
   const availableSlots = slots.filter((s) => !s.occupied);
+  const reasonLabels = {
+    STOLEN: "Stolen",
+    RETURNED: "Returned to State",
+    REASSIGNED: "Reassigned to another display",
+    OTHER: "Other",
+  };
 
-  async function handleRemove() {
+  function reviewRemoval() {
+    setError("");
+    if (!pack) {
+      setError("No pack selected.");
+      return;
+    }
+    if (activeRemovalReason === "REASSIGNED" && !reassignToSlotId) {
+      setError("Please select a target display for reassignment.");
+      return;
+    }
+    if (activeRemovalReason === "OTHER" && !activeRemovalReasonText.trim()) {
+      setError("Please provide a reason for OTHER.");
+      return;
+    }
+    setConfirming(true);
+  }
+
+  async function submitRemoval() {
+    if (!pack) return;
     try {
       setError("");
-
-      if (!pack) {
-        setError("No pack selected.");
-        return;
-      }
-
-      if (activeRemovalReason === "REASSIGNED" && !reassignToSlotId) {
-        setError("Please select a target display for reassignment.");
-        return;
-      }
-
-      if (activeRemovalReason === "OTHER" && !activeRemovalReasonText.trim()) {
-        setError("Please provide a reason for OTHER.");
-        return;
-      }
-
       setLoading(true);
-
       const res = await fetch("/api/packs/active/remove", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           packId: pack.id,
           activeRemovalReason,
-          activeRemovalReasonText: activeRemovalReasonText || undefined,
+          activeRemovalReasonText: activeRemovalReasonText.trim() || undefined,
           reassignToSlotId: activeRemovalReason === "REASSIGNED" ? reassignToSlotId : undefined,
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         setError(data.error || "Unable to remove pack.");
+        setConfirming(false);
         return;
       }
 
-      onSuccess();
-      onClose();
-      
-      // Reset form
+      setConfirming(false);
       setActiveRemovalReason("RETURNED");
       setActiveRemovalReasonText("");
       setReassignToSlotId("");
+      onClose();
+      onSuccess();
     } catch (err) {
       console.error(err);
       setError("An error occurred while removing the pack.");
+      setConfirming(false);
     } finally {
       setLoading(false);
     }
   }
 
+  function closeModal() {
+    if (loading) return;
+    setConfirming(false);
+    setError("");
+    onClose();
+  }
+
+  const targetSlot = slots.find((slot) => slot.id === reassignToSlotId);
+
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) closeModal(); }}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Remove Active Pack</DialogTitle>
+          <DialogTitle>{confirming ? "Confirm Pack Removal" : "Remove Active Pack"}</DialogTitle>
         </DialogHeader>
 
         {error && (
@@ -105,27 +127,30 @@ export function RemoveActivePackModal({
           </div>
         )}
 
-        <div className="space-y-6">
-          {/* Pack Info */}
-          {pack && (
-            <Panel className="p-4 bg-gray-50">
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <p className="text-xs text-gray-500">Serial #</p>
-                  <p className="font-mono font-semibold">{pack.serialNumber}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500">Game #</p>
-                  <p className="font-semibold">{pack.gameNumber || "—"}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500">Status</p>
-                  <p className="font-semibold text-green-700">Active</p>
-                </div>
+        {pack && (
+          <Panel className="bg-gray-50 p-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div>
+                <p className="text-xs text-gray-500">Pack #</p>
+                <p className="font-mono font-semibold">{pack.packNumber ?? pack.serialNumber}</p>
               </div>
-            </Panel>
-          )}
+              <div>
+                <p className="text-xs text-gray-500">Serial #</p>
+                <p className="font-mono font-semibold">{pack.serialNumber}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">Game</p>
+                <p className="font-semibold">{pack.game?.name ?? pack.gameNumber ?? "—"}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">Current Display</p>
+                <p className="font-semibold">{pack.slot?.slotNumber ? `Display ${pack.slot.slotNumber}` : "—"}</p>
+              </div>
+            </div>
+          </Panel>
+        )}
 
+        {!confirming ? <div className="space-y-6">
           {/* Removal Reason */}
           <div>
             <label className="block text-sm font-medium mb-2">
@@ -185,21 +210,30 @@ export function RemoveActivePackModal({
               />
             </div>
           )}
-        </div>
-
-        <div className="flex gap-3 justify-end pt-6">
-          <DialogClose asChild>
-            <Button variant="secondary">Cancel</Button>
-          </DialogClose>
-          <Button
-            onClick={handleRemove}
-            disabled={loading}
-            variant="destructive"
-          >
-            {loading && <Loader2 size={16} className="mr-2 animate-spin" />}
-            Remove Pack
-          </Button>
-        </div>
+          <div className="flex justify-end gap-3 border-t pt-4">
+            <Button variant="secondary" onClick={closeModal}>Cancel</Button>
+            <Button onClick={reviewRemoval} variant="destructive">Review Removal</Button>
+          </div>
+        </div> : <div className="space-y-5">
+          <p className="text-sm text-text-secondary">
+            Please confirm you want to {activeRemovalReason === "REASSIGNED" ? "move" : "remove"} this pack.
+            {activeRemovalReason === "REASSIGNED" ? (
+              <> It will move from <strong>Display {pack?.slot?.slotNumber ?? "—"}</strong> to <strong>Display {targetSlot?.slotNumber ?? "—"}</strong>.</>
+            ) : (
+              <> Its reason will be recorded as <strong>{reasonLabels[activeRemovalReason]}</strong>{activeRemovalReason === "OTHER" ? `: ${activeRemovalReasonText.trim()}` : ""}.</>
+            )}
+          </p>
+          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            This changes active inventory. The change is submitted only when you confirm below.
+          </p>
+          <div className="flex justify-end gap-3 border-t pt-4">
+            <Button variant="secondary" disabled={loading} onClick={() => setConfirming(false)}>Back</Button>
+            <Button onClick={() => void submitRemoval()} disabled={loading} variant="destructive">
+              {loading && <Loader2 size={16} className="mr-2 animate-spin" />}
+              Confirm Removal
+            </Button>
+          </div>
+        </div>}
       </DialogContent>
     </Dialog>
   );

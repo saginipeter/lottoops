@@ -7,6 +7,8 @@ import { PageToolbar } from "@/components/ui/page-toolbar";
 import { StatusBar } from "@/components/ui/status-bar";
 import { resolveTicketReturnDisplayNumber } from "@/lib/ticket-return";
 import { BackButton } from "@/components/layout/back-button";
+import { canManageDisplay } from "@/lib/permissions";
+import { getDisplaySlots } from "@/lib/services/display-slots";
 
 type ReturnedPackRecord = {
   id: string;
@@ -17,11 +19,13 @@ type ReturnedPackRecord = {
   activeRemovalReason: string | null;
   activeRemovalReasonText: string | null;
   activeRemovalReasonAt: Date | null;
+  activeRemovalReversedAt: Date | null;
+  activeRemovalSourceSlotId: string | null;
   removalReason: string | null;
   removalReasonText: string | null;
   removalReasonAt: Date | null;
   game: { name: string };
-  slot: { slotNumber: string } | null;
+  slot: { id: string; slotNumber: string } | null;
   shiftLines: Array<{ slotNumber: string }>;
 };
 
@@ -29,15 +33,18 @@ export default async function ReturnedTicketsPage() {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const packs = await prisma.pack.findMany({
+  const [packs, displaySlots] = await Promise.all([prisma.pack.findMany({
     where: {
       storeId: session.storeId,
-      status: "RETURNED",
+      OR: [
+        { status: "RETURNED" },
+        { activeRemovalReason: { not: null } },
+      ],
     },
     orderBy: [{ activeRemovalReasonAt: "desc" }, { removalReasonAt: "desc" }],
     include: {
       game: { select: { name: true } },
-      slot: { select: { slotNumber: true } },
+      slot: { select: { id: true, slotNumber: true } },
       shiftLines: {
         where: { shift: { storeId: session.storeId } },
         orderBy: { shift: { openedAt: "desc" } },
@@ -45,17 +52,22 @@ export default async function ReturnedTicketsPage() {
         select: { slotNumber: true },
       },
     },
-  });
+  }), getDisplaySlots(session.storeId)]);
   const returnedPacks = (packs as ReturnedPackRecord[]).map((pack) => ({
     ...pack,
     displayNumber: resolveTicketReturnDisplayNumber(pack.slot?.slotNumber, pack.shiftLines[0]?.slotNumber),
+  }));
+  const slots = displaySlots.map((slot: { id: string; slotNumber: string; packId: string | null }) => ({
+    id: slot.id,
+    slotNumber: slot.slotNumber,
+    occupied: Boolean(slot.packId),
   }));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Header
         title="Returned Tickets"
-        subtitle="Removed packs from display and back stock"
+        subtitle="Active-display removal history, including restored packs"
         actions={
           <BackButton fallback="/inventory/back-stock" className="min-h-9 border-border bg-surface px-3 text-xs text-text hover:bg-surface-soft focus-visible:outline-accent" />
         }
@@ -64,16 +76,16 @@ export default async function ReturnedTicketsPage() {
       <PageToolbar
         left={<span className="text-xs text-text-secondary">Compliance and exception tracking</span>}
         center={<span>Ctrl+F Search | Ctrl+P Print</span>}
-        right={<span className="text-xs text-text-tertiary">Returned Packs: {returnedPacks.length}</span>}
+        right={<span className="text-xs text-text-tertiary">Removal Records: {returnedPacks.length}</span>}
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-        <ReturnedTicketsList packs={returnedPacks} />
+        <ReturnedTicketsList packs={returnedPacks} canRestore={canManageDisplay(session)} slots={slots} />
       </div>
 
       <StatusBar
-        left={<span>Total Returned: {returnedPacks.length}</span>}
-        center={<span>Track removal reasons and audit history</span>}
+        left={<span>Removal Records: {returnedPacks.length}</span>}
+        center={<span>Track removal reasons, reversals, and audit history</span>}
         right={<span>Store scoped records</span>}
       />
     </div>
