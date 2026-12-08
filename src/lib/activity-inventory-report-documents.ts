@@ -26,11 +26,16 @@ export interface InventoryReportRow {
   ticketQuantity?: number | null;
   retailValue: string | number;
   removalReason?: string | null;
+  removalReasonText?: string | null;
+  removalReasonAt?: string | Date | null;
   activeRemovalReason?: string | null;
+  activeRemovalReasonText?: string | null;
+  activeRemovalSourceSlotId?: string | null;
+  activeRemovalReversedAt?: string | Date | null;
   receivedAt?: string | Date;
   activatedAt?: string | Date | null;
   game: { name: string };
-  slot?: { slotNumber: string } | null;
+  slot?: { id?: string; slotNumber: string } | null;
 }
 
 const ACTION_LABELS: Record<string, string> = {

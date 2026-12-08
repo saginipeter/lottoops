@@ -61,7 +61,15 @@ function canSee(option: ReportOption, role: Role) {
   return !option.minimumRole || roleRank[role] >= roleRank[option.minimumRole];
 }
 
-export function ReportsWorkspace({ role }: { role: Role }) {
+export function ReportsWorkspace({
+  role,
+  canRestoreActivePacks,
+  canRestoreBackstockPacks,
+}: {
+  role: Role;
+  canRestoreActivePacks: boolean;
+  canRestoreBackstockPacks: boolean;
+}) {
   const available = useMemo(() => reportOptions.filter((option) => canSee(option, role)), [role]);
   const [selected, setSelected] = useState<ReportKey>("shift-sales");
   const [favorites, setFavorites] = useState<ReportKey[]>([]);
@@ -100,7 +108,7 @@ export function ReportsWorkspace({ role }: { role: Role }) {
       case "shift-sales": return <FinancialReports dateRange={dateRange} />;
       case "ticket-status": return <TicketStatusLookupReport />;
       case "activity": return <ActivityReport dateRange={dateRange} />;
-      case "inventory": return <InventoryStatusReport dateRange={dateRange} />;
+      case "inventory": return <InventoryStatusReport dateRange={dateRange} canRestoreActivePacks={canRestoreActivePacks} canRestoreBackstockPacks={canRestoreBackstockPacks} />;
       case "back-stock-summary": return <BackStockSummaryReport />;
       case "physical-inventory": return <PhysicalInventoryAuditReport />;
       case "inventory-aging": return <InventoryAgingReport dateRange={dateRange} />;
