@@ -18,6 +18,15 @@ test("active pack removals and restorations are store-scoped, reversible, and co
     assert.match(modal, /onClick=\{\(\) => setConfirming\(false\)\}>Back/);
   });
 
+  await context.test("returned inventory exposes reversal for previously returned active-display packs", async () => {
+    const page = await readFile(new URL("../../app/(dashboard)/inventory/returned/page.tsx", import.meta.url), "utf8");
+    const list = await readFile(new URL("../../components/inventory/returned-tickets-list.tsx", import.meta.url), "utf8");
+    assert.match(page, /status: "RETURNED"/);
+    assert.match(page, /activeRemovalReason: \{ not: null \}/);
+    assert.match(list, /pack\.activeRemovalReason && !pack\.activeRemovalReversedAt/);
+    assert.match(list, /<RestorePackAction pack=\{pack\} slots=\{slots\} \/>/);
+  });
+
   const require = createRequire(import.meta.url);
   const paths = [
     require.resolve("../get-session"),
@@ -165,6 +174,26 @@ test("active pack removals and restorations are store-scoped, reversible, and co
       assert.equal(state.scanLogs.length, 1);
       assert.equal(state.activity.length, 2);
     }
+  });
+
+  await context.test("a pack already returned before this migration restores to a manager-selected free display", async () => {
+    state = makeState();
+    state.pack.status = "RETURNED";
+    state.pack.activeRemovalReason = "RETURNED";
+    state.pack.activeRemovalSourceSlotId = null;
+    state.pack.slot = null;
+    state.slots[0].packId = null;
+
+    const response = await restore(restoreRequest("slot-b"));
+
+    assert.equal(response.status, 200);
+    assert.equal(state.pack.status, "ACTIVE");
+    assert.equal(state.pack.activeRemovalReason, "RETURNED");
+    assert.ok(state.pack.activeRemovalReversedAt);
+    assert.equal(state.pack.activeRemovalReversedById, "manager");
+    assert.equal(state.slots[1].packId, "pack");
+    assert.equal(state.scanLogs.length, 1);
+    assert.match(String((state.scanLogs[0] as { detail?: string }).detail), /Reversed returned removal/);
   });
 
   await context.test("reassignment can be reversed to its original display without losing the pack", async () => {
