@@ -6,7 +6,7 @@ import { Panel } from "@/components/ui/panel";
 const PRICE_PRESETS = [
   { price: 1, quantity: 300 },
   { price: 2, quantity: 150 },
-  { price: 3, quantity: 100 },
+  { price: 3, quantity: 125 },
   { price: 5, quantity: 75 },
   { price: 10, quantity: 50 },
   { price: 20, quantity: 25 },

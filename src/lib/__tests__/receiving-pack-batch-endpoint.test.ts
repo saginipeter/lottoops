@@ -75,8 +75,8 @@ test("batch receiving adds selected packs atomically with full barcodes and stor
 
   const { POST } = await import("../../app/api/packs/batch/route");
   const packs = [
-    { barcode: "24240089877", gameNumber: "2424", packNumber: "0089877", firstTicket: 1, ticketPrice: 10, ticketQuantity: 50 },
-    { barcode: "24240089878", gameNumber: "2424", packNumber: "0089878", firstTicket: 1, ticketPrice: 10, ticketQuantity: 50 },
+    { barcode: "24240089877", gameNumber: "2424", packNumber: "0089877", firstTicket: 1, ticketPrice: 3, ticketQuantity: 125 },
+    { barcode: "24240089878", gameNumber: "2424", packNumber: "0089878", firstTicket: 1, ticketPrice: 3, ticketQuantity: 125 },
   ];
   const request = (body: unknown) => new NextRequest("http://localhost/api/packs/batch", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -88,7 +88,7 @@ test("batch receiving adds selected packs atomically with full barcodes and stor
   assert.equal(transactionCount, 0, "unauthorized receiving never starts a write transaction");
 
   session = { ...unauthorizedRole, role: "MANAGER" };
-  const invalid = await POST(request({ shipmentId: "shipment-a", packs: [packs[0], { ...packs[1], firstTicket: 51 }] }));
+  const invalid = await POST(request({ shipmentId: "shipment-a", packs: [packs[0], { ...packs[1], firstTicket: 126 }] }));
   assert.equal(invalid.status, 400, "every row is validated before any write begins");
   assert.equal(transactionCount, 0);
 
@@ -108,7 +108,9 @@ test("batch receiving adds selected packs atomically with full barcodes and stor
   assert.equal(createdPacks[0]?.storeId, "store-a");
   assert.equal(createdPacks[0]?.receivedById, "receiver");
   assert.equal(createdPacks[0]?.status, "RECEIVING");
-  assert.equal(Number(createdPacks[0]?.cost), 475, "inventory cost remains 95% of ticket value");
+  assert.equal(createdPacks[0]?.ticketQuantity, 125, "receiving persists the submitted 125-ticket pack quantity");
+  assert.equal(createdGames[0]?.ticketsPerPack, 125, "the new game default uses the accepted $3 pack quantity");
+  assert.equal(Number(createdPacks[0]?.cost), 356.25, "inventory cost remains 95% of ticket value");
   assert.ok(lockedQueries.some((sql) => sql.includes("FOR UPDATE")), "the shipment row is locked during the batch write");
   assert.equal(transactionCount, 1);
 

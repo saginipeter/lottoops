@@ -213,7 +213,11 @@ export function GamesManager({ initialGames, userRole }: GamesManagerProps) {
         ...prev,
         name: prev.name.trim() ? prev.name : reference.gameName,
         price: prev.price.trim() ? prev.price : String(reference.ticketPrice),
-        ticketsPerPack: String(getSuggestedTicketQuantity(reference.ticketPrice)),
+        // Suggestions initialize new games, but must not replace a quantity
+        // already configured on an existing game during a reference lookup.
+        ticketsPerPack: editingId
+          ? prev.ticketsPerPack
+          : String(getSuggestedTicketQuantity(reference.ticketPrice)),
       }));
       notify("Lottery Scratch_off Management System reference found. Review and save.");
     } catch { notify("Texas lookup failed.", "err"); }

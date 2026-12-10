@@ -89,6 +89,12 @@ test("Games and catalog handlers import official artwork without accepting manua
       assert.equal(queries.length, before);
       assert.deepEqual(updated[0], { active: false });
     });
+    await context.test("game ticket quantity edits persist the exact requested value", async () => {
+      const response = await games.PATCH(request("/api/games", "PATCH", { id: "game", ticketsPerPack: 125 }));
+      assert.equal(response.status, 200);
+      assert.deepEqual(updated.at(-1), { ticketsPerPack: 125 });
+      assert.equal((await response.json()).game.ticketsPerPack, 125);
+    });
     await context.test("another store's game cannot be edited", async () => {
       existing = { ...existing, storeId: "store-2" };
       assert.equal((await games.PATCH(request("/api/games", "PATCH", { id: "game", active: true }))).status, 404);

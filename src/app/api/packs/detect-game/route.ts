@@ -30,13 +30,13 @@ export async function GET(req: NextRequest) {
 
     if (storeGame) {
       const price = Number(storeGame.price);
-      const ticketsPerPack = getSuggestedTicketQuantity(price);
-      if (storeGame.ticketsPerPack !== ticketsPerPack) {
-        await prisma.game.update({
-          where: { id: storeGame.id },
-          data: { ticketsPerPack },
-        });
-      }
+      // The store catalog is authoritative: a manager may have intentionally
+      // set a quantity that differs from the price-based suggestion. Detection
+      // must not silently overwrite that saved value (especially in a GET).
+      const storedQuantity = Number(storeGame.ticketsPerPack);
+      const ticketsPerPack = Number.isInteger(storedQuantity) && storedQuantity > 0
+        ? storedQuantity
+        : getSuggestedTicketQuantity(price);
       return NextResponse.json({
         found: true,
         source: "store",
@@ -82,4 +82,3 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Detection failed" }, { status: 500 });
   }
 }
-
