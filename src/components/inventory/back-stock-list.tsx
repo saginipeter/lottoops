@@ -55,7 +55,7 @@ export function BackStockList({ packs, slots, canManageBackstock }: BackStockLis
 
     for (const pack of filteredPacks) {
       const shipmentId = pack.shipmentId ?? pack.shipment?.id ?? null;
-      const invoiceNumber = pack.shipment?.invoiceNumber || "No Invoice";
+      const invoiceNumber = pack.shipment?.invoiceNumber || "No Order Number";
       const key = shipmentId ?? `no-shipment:${invoiceNumber}`;
 
       let group = groups.get(key);
@@ -167,7 +167,7 @@ export function BackStockList({ packs, slots, canManageBackstock }: BackStockLis
             <input
               ref={searchInputRef}
               className="h-8 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              placeholder="Search game, pack, or invoice"
+              placeholder="Search game, pack, or order number"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -184,10 +184,10 @@ export function BackStockList({ packs, slots, canManageBackstock }: BackStockLis
             <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-soft p-3 sm:p-4">
               <button type="button" onClick={() => toggleGroup(group.key)} className="flex min-h-11 items-center gap-2 text-left font-bold text-text">
                 {collapsed ? <ChevronRight size={19} /> : <ChevronDown size={19} />}
-                <span>Invoice: {group.invoiceNumber}</span>
+                <span>Order #: {group.invoiceNumber}</span>
                 <span className="bg-purple-100 px-2 py-1 text-[11px] font-bold text-purple-700">{group.packs.length} pack{group.packs.length === 1 ? "" : "s"}</span>
               </button>
-              {canManageBackstock && group.shipmentId && <Button size="sm" variant="outline" onClick={() => openEditInvoiceModal(group)}><SquarePen size={14} /> Correct Invoice</Button>}
+              {canManageBackstock && group.shipmentId && <Button size="sm" variant="outline" onClick={() => openEditInvoiceModal(group)}><SquarePen size={14} /> Correct Order Number</Button>}
             </div>
             {!collapsed && (
               <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">

@@ -55,7 +55,7 @@ export function buildShipmentReport(shipment: ShipmentReportData): ReportDocumen
   const totals = shipmentFinancialTotals(shipment);
   return {
     title: "Receiving Shipment Record",
-    subtitle: `Invoice ${shipment.invoiceNumber} · ${shipment.store.name}`,
+    subtitle: `Order Number ${shipment.invoiceNumber} · ${shipment.store.name}`,
     paper: "A4",
     metadata: [
       { label: "Store", value: shipment.store.name },
@@ -66,8 +66,8 @@ export function buildShipmentReport(shipment: ShipmentReportData): ReportDocumen
       { label: "Supplier", value: recorded(shipment.supplierName) },
       { label: "Supplier details", value: recorded(shipment.supplierDetails) },
       { label: "Received by", value: recorded(shipment.receivedBy?.name) },
-      { label: "Invoice number", value: shipment.invoiceNumber },
-      { label: "Confirmation number", value: recorded(shipment.shipmentConfirmationNumber) },
+      { label: "Order Number", value: shipment.invoiceNumber },
+      { label: "Tracking Number", value: recorded(shipment.shipmentConfirmationNumber) },
       { label: "Order Date", value: shipment.shipmentDate ? formatReportDate(String(shipment.shipmentDate)) : "Not recorded" },
       { label: "Created at", value: timestamp(shipment.createdAt, shipment.store.timezone) },
       { label: "Confirmed at", value: timestamp(shipment.confirmedAt, shipment.store.timezone) },

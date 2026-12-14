@@ -106,6 +106,11 @@ test("shipment override report serializes database IDs and surfaces query failur
   const previousFormat = await previousFormatResponse.json();
   assert.equal(previousFormat.notifications[0].expectedPackQuantity, 12);
   assert.equal(previousFormat.notifications[0].recordedPackQuantity, 9);
+  row = { ...row, detail: "Shipment override approved for order number 04-24506465-01: expected 12, scanned 9. Approved after the receiving recount." };
+  const orderNumberFormatResponse = await GET(request());
+  const orderNumberFormat = await orderNumberFormatResponse.json();
+  assert.equal(orderNumberFormat.notifications[0].expectedPackQuantity, 12);
+  assert.equal(orderNumberFormat.notifications[0].recordedPackQuantity, 9);
   row = { ...row, detail: "Historical approval without reliable count data." };
   const noSnapshotResponse = await GET(request());
   const noSnapshot = await noSnapshotResponse.json();

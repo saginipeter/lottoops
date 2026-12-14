@@ -7,7 +7,7 @@ import { renderReportDocument } from "@/lib/report-document";
 
 const shipment: ShipmentReportData = {
   id: "shipment-1",
-  invoiceNumber: "INV-123",
+  invoiceNumber: "04-24506465-01",
   invoicePhoto: "/invoice.jpg",
   shipmentConfirmationNumber: "CONF-987",
   confirmationReceiptPhoto: null,
@@ -32,9 +32,11 @@ const shipment: ShipmentReportData = {
 test("shipment A4 template contains canonical supplier, receiver, timestamps, packs and totals", () => {
   const report = buildShipmentReport(shipment);
   assert.equal(report.paper, "A4");
-  assert.equal(report.subtitle, "Invoice INV-123 · Main store");
+  assert.equal(report.subtitle, "Order Number 04-24506465-01 · Main store");
   assert.doesNotMatch(JSON.stringify(report), /shipment-1|Shipment ID/);
   assert.equal(report.metadata?.find((item) => item.label === "Supplier")?.value, "State lottery");
+  assert.equal(report.metadata?.find((item) => item.label === "Order Number")?.value, "04-24506465-01");
+  assert.equal(report.metadata?.find((item) => item.label === "Tracking Number")?.value, "CONF-987");
   assert.equal(report.metadata?.find((item) => item.label === "Received by")?.value, "Canonical receiver");
   assert.equal(report.metadata?.find((item) => item.label === "Confirmed at")?.value, "Oct 14, 2026, 7:05 AM");
   assert.equal(report.metadata?.find((item) => item.label === "Created at")?.value, "Oct 14, 2026, 7:00 AM");

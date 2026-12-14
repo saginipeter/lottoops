@@ -412,7 +412,7 @@ function StoreReceiveWizard({ storeId, initialStep = 1, receiverName = "" }: Rec
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <PageToolbar
-        left={<span className="text-xs text-text-secondary">Invoice: {shipment.invoiceNumber || "Not set"}</span>}
+        left={<span className="text-xs text-text-secondary">Order #: {shipment.invoiceNumber || "Not set"}</span>}
         center={<span>Step {step} of 4</span>}
         right={
           <div className="flex items-center gap-2">

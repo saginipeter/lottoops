@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
         shipmentId, session.storeId,
       );
       const recordedPackQuantity = await tx.pack.count({ where: { shipmentId, storeId: session.storeId } });
-      const detail = `Shipment override approved for invoice ${shipment.invoiceNumber}: expected ${shipment.expectedPacks} packs, recorded ${recordedPackQuantity} packs. ${reason}`;
+      const detail = `Shipment override approved for order number ${shipment.invoiceNumber}: expected ${shipment.expectedPacks} packs, recorded ${recordedPackQuantity} packs. ${reason}`;
       await tx.$executeRawUnsafe(`
         INSERT INTO inventory_activity_logs
           (store_id, action, entity_type, entity_id, detail, performed_by_id, performed_by_name,

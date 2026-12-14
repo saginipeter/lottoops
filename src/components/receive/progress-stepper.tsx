@@ -11,8 +11,8 @@ interface ProgressStepperProps {
 const steps = [
   {
     id: 1,
-    title: "Invoice",
-    description: "Upload invoice",
+    title: "Order Details",
+    description: "Enter order details",
   },
   {
     id: 2,

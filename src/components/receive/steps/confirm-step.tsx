@@ -67,7 +67,7 @@ export function ConfirmStep({
     }
 
     if (!invoiceMatches && !overrideApproved) {
-      alert("Invoice totals do not match scanned shipment totals.");
+      alert("Entered inventory cost does not match the scanned shipment totals.");
       return;
     }
 
@@ -132,7 +132,7 @@ export function ConfirmStep({
 
             <SummaryCard
               icon={<FileText size={22} />}
-              label="Invoice"
+              label="Order Number"
               value={shipment.invoiceNumber ?? ""}
             />
 

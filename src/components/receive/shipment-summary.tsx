@@ -48,7 +48,7 @@ export function ShipmentSummary({
       <div className="space-y-5">
         <SummaryRow
           icon={<FileText size={18} />}
-          label="Invoice"
+          label="Order Number"
           value={shipment.invoiceNumber}
         />
 

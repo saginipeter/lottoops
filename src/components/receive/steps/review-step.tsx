@@ -148,7 +148,7 @@ export function ReviewStep({
             <div className="rounded-lg bg-blue-50 p-4 border border-blue-200">
               <h4 className="text-sm font-semibold text-blue-900 mb-3">Invoice Information</h4>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Info label="Invoice #" value={shipment.invoiceNumber ?? ""} />
+                <Info label="Order Number" value={shipment.invoiceNumber ?? ""} />
                 <Info label="Status" value={shipment.status ?? ""} />
               </div>
               {shipment.invoicePhoto && (
@@ -162,7 +162,7 @@ export function ReviewStep({
             <div className="rounded-lg bg-green-50 p-4 border border-green-200">
               <h4 className="text-sm font-semibold text-green-900 mb-3">Shipment Confirmation</h4>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Info label="Confirmation #" value={shipment.shipmentConfirmationNumber ?? ""} />
+                <Info label="Tracking Number" value={shipment.shipmentConfirmationNumber ?? ""} />
               </div>
               {shipment.confirmationReceiptPhoto && (
                 <div className="mt-3 flex h-24 items-center rounded border bg-white p-2">

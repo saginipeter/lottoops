@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
     // Validation
     if (!normalizedInvoiceNumber) {
       return NextResponse.json(
-        { error: "Invoice number is required." },
+        { error: "Order Number is required." },
         { status: 400 }
       );
     }
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
 
     if (!normalizedConfirmationNumber) {
       return NextResponse.json(
-        { error: "Shipment confirmation number is required." },
+        { error: "Tracking Number is required." },
         { status: 400 }
       );
     }
@@ -213,7 +213,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "This invoice already exists for your store. Open the existing in-progress shipment or use a new invoice number.",
+              "This Order Number already exists for your store. Open the existing in-progress shipment or enter a different Order Number.",
           },
           { status: 409 }
         );
@@ -254,7 +254,7 @@ export async function DELETE(req: NextRequest) {
       !normalizedInvoiceNumber
     ) {
       return NextResponse.json(
-        { error: "Shipment ID or invoice number is required." },
+        { error: "Shipment ID or Order Number is required." },
         { status: 400 }
       );
     }
@@ -350,7 +350,7 @@ export async function PATCH(req: NextRequest) {
     const normalizedInvoiceNumber = String(invoiceNumber ?? "").trim();
     if (!normalizedInvoiceNumber) {
       return NextResponse.json(
-        { error: "Invoice number is required." },
+        { error: "Order Number is required." },
         { status: 400 }
       );
     }
@@ -374,7 +374,7 @@ export async function PATCH(req: NextRequest) {
       });
       if (conflict) {
         return NextResponse.json(
-          { error: `Invoice ${normalizedInvoiceNumber} is already used by another shipment.` },
+          { error: `Order Number ${normalizedInvoiceNumber} is already used by another shipment.` },
           { status: 409 }
         );
       }
@@ -411,7 +411,7 @@ export async function PATCH(req: NextRequest) {
 
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json(
-        { error: "This invoice number is already in use for your store." },
+        { error: "This Order Number is already in use for your store." },
         { status: 409 }
       );
     }

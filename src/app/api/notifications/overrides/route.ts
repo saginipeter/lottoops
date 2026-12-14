@@ -34,7 +34,7 @@ interface TicketQuantityOverrideRow {
 }
 
 function parseLegacyPackCounts(detail: string) {
-  const previousApprovalFormat = detail.match(/^Shipment override approved for invoice .+?:\s*expected\s+(\d+),\s*scanned\s+(\d+)\./i);
+  const previousApprovalFormat = detail.match(/^Shipment override approved for (?:invoice|order(?: number)?) .+?:\s*expected\s+(\d+),\s*scanned\s+(\d+)\./i);
   if (previousApprovalFormat) {
     return {
       expectedPackQuantity: Number(previousApprovalFormat[1]),

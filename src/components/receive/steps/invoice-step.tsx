@@ -29,9 +29,9 @@ export function InvoiceStep({ shipment, setShipment, nextStep, onCancel }: Invoi
 
   async function handleContinue() {
     setAttemptedContinue(true);
-    if (missing.invoiceNumber) return alert("Please enter an invoice tracking number.");
+    if (missing.invoiceNumber) return alert("Please enter the state order number.");
     if (missing.invoicePhoto) return alert("Please upload an invoice photo.");
-    if (missing.confirmationNumber) return alert("Please enter a shipment confirmation number.");
+    if (missing.confirmationNumber) return alert("Please enter the shipment tracking number.");
     if (missing.confirmationPhoto) return alert("Please upload a confirmation receipt photo.");
     if (missing.expectedPacks) return alert("Expected packs must be greater than zero.");
     if (missing.inventoryCost) return alert("Enter the expected inventory cost before continuing.");
@@ -73,8 +73,8 @@ export function InvoiceStep({ shipment, setShipment, nextStep, onCancel }: Invoi
   }
 
   return <>
-    <InlineGuidance title="Step 1 · Shipment Details">
-      Enter the invoice, order date, and shipment details. Upload clear photos of the invoice and confirmation receipt; required entries will be marked in red if they are missing.
+    <InlineGuidance title="Step 1 · Order Details">
+      Enter the state Order Number and shipment tracking number shown on the delivery form. Upload clear photos of the invoice and confirmation receipt; required entries will be marked in red if they are missing.
     </InlineGuidance>
     <Panel className="p-4 sm:p-5">
       <div className="mb-4 border-b border-border pb-3">
@@ -82,14 +82,14 @@ export function InvoiceStep({ shipment, setShipment, nextStep, onCancel }: Invoi
         <p className="operator-guidance-hint mt-2">Enter the shipment information and attach both required photos.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Invoice tracking number" icon={<FileText size={15} />} required missing={attemptedContinue && missing.invoiceNumber}>
-          <input inputMode="numeric" aria-invalid={attemptedContinue && missing.invoiceNumber} className={inputClass(attemptedContinue && missing.invoiceNumber)} value={shipment.invoiceNumber ?? ""} onChange={(e) => setShipment((prev) => ({ ...prev, invoiceNumber: e.target.value }))} placeholder="Enter invoice number" />
+        <Field label="Order Number" icon={<FileText size={15} />} hint="Use the Order Number printed on the state delivery form." required missing={attemptedContinue && missing.invoiceNumber}>
+          <input type="text" inputMode="text" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={attemptedContinue && missing.invoiceNumber} className={inputClass(attemptedContinue && missing.invoiceNumber)} value={shipment.invoiceNumber ?? ""} onChange={(e) => setShipment((prev) => ({ ...prev, invoiceNumber: e.target.value }))} placeholder="e.g. 04-24506465-01" />
         </Field>
         <Field label="Order Date" icon={<Calendar size={15} />}>
           <input type="date" className={inputClass(false)} value={shipment.shipmentDate ?? ""} onChange={(e) => setShipment((prev) => ({ ...prev, shipmentDate: e.target.value }))} />
         </Field>
-        <Field label="Confirmation number" icon={<FileText size={15} />} hint="Different from invoice number" required missing={attemptedContinue && missing.confirmationNumber}>
-          <input inputMode="numeric" aria-invalid={attemptedContinue && missing.confirmationNumber} className={inputClass(attemptedContinue && missing.confirmationNumber)} value={shipment.shipmentConfirmationNumber ?? ""} onChange={(e) => setShipment((prev) => ({ ...prev, shipmentConfirmationNumber: e.target.value }))} placeholder="Enter confirmation number" />
+        <Field label="Tracking Number" icon={<FileText size={15} />} hint="Alphanumeric carrier tracking code, for example: 1Z 788 6E4 03 8476 8559." required missing={attemptedContinue && missing.confirmationNumber}>
+          <input type="text" inputMode="text" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={attemptedContinue && missing.confirmationNumber} className={inputClass(attemptedContinue && missing.confirmationNumber)} value={shipment.shipmentConfirmationNumber ?? ""} onChange={(e) => setShipment((prev) => ({ ...prev, shipmentConfirmationNumber: e.target.value }))} placeholder="Enter tracking number" />
         </Field>
         <Field label="Expected packs" icon={<Package size={15} />} required missing={attemptedContinue && missing.expectedPacks}>
           <input type="number" onWheel={(event) => event.currentTarget.blur()} inputMode="numeric" min="1" aria-invalid={attemptedContinue && missing.expectedPacks} className={inputClass(attemptedContinue && missing.expectedPacks)} value={shipment.expectedPacks ?? 0} onChange={(e) => setShipment((prev) => ({ ...prev, expectedPacks: Number(e.target.value) }))} />

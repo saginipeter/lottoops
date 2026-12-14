@@ -21,7 +21,7 @@ export function ShipmentCard({
 
           <p className="text-sm text-gray-500">
 
-            Invoice
+            Order Number
 
           </p>
 

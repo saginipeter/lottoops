@@ -49,7 +49,7 @@ export function EditInvoiceModal({
     if (!shipment) return;
 
     if (!invoiceNumber.trim()) {
-      setError("Invoice number is required.");
+      setError("Order Number is required.");
       return;
     }
 
@@ -70,7 +70,7 @@ export function EditInvoiceModal({
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || "Unable to update invoice.");
+        setError(data.error || "Unable to update Order Number.");
         return;
       }
 
@@ -78,7 +78,7 @@ export function EditInvoiceModal({
       onClose();
     } catch (err) {
       console.error(err);
-      setError("An error occurred while updating the invoice.");
+      setError("An error occurred while updating the Order Number.");
     } finally {
       setLoading(false);
     }
@@ -88,7 +88,7 @@ export function EditInvoiceModal({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Correct Invoice</DialogTitle>
+          <DialogTitle>Correct Order Number</DialogTitle>
         </DialogHeader>
 
         {error && (
@@ -102,28 +102,40 @@ export function EditInvoiceModal({
           {shipment && (
             <Panel className="p-4 bg-gray-50">
               <p className="text-xs text-gray-500">
-                Every pack under this invoice ({packCount}) will move with the correction.
+                Every pack under this Order Number ({packCount}) will move with the correction.
               </p>
             </Panel>
           )}
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Invoice Tracking Number</label>
+            <label className="mb-2 block text-sm font-medium">Order Number</label>
             <input
+              type="text"
+              inputMode="text"
+              autoCapitalize="characters"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               className="w-full rounded-lg border border-gray-300 px-4 py-3"
               value={invoiceNumber}
               onChange={(e) => setInvoiceNumber(e.target.value)}
-              placeholder="Enter correct invoice number"
+              placeholder="Enter corrected order number"
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Shipment Confirmation Number</label>
+            <label className="mb-2 block text-sm font-medium">Tracking Number</label>
             <input
+              type="text"
+              inputMode="text"
+              autoCapitalize="characters"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               className="w-full rounded-lg border border-gray-300 px-4 py-3"
               value={confirmationNumber}
               onChange={(e) => setConfirmationNumber(e.target.value)}
-              placeholder="Enter confirmation number"
+              placeholder="Enter tracking number"
             />
           </div>
         </div>
