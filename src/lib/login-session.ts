@@ -8,6 +8,8 @@ export interface LoginSessionAssignment {
   terminalId?: string;
 }
 
+export type LoginSessionEndReason = "LOGOUT" | "SESSION_REPLACED" | "SHIFT_CLOSED";
+
 export function createLoginSessionId() {
   return `ls_${randomUUID()}`;
 }
@@ -20,9 +22,15 @@ export async function startLoginSession(id: string, assignment: LoginSessionAssi
   `, id, assignment.storeId, assignment.userId, assignment.shiftId ?? null, assignment.terminalId ?? null);
 }
 
-export async function endLoginSession(id: string | null | undefined) {
+export async function endLoginSession(
+  id: string | null | undefined,
+  reason: LoginSessionEndReason = "LOGOUT",
+) {
   if (!prisma || !id) return;
   await prisma.$executeRawUnsafe(`
-    UPDATE login_sessions SET ended_at = COALESCE(ended_at, NOW()) WHERE id = $1
-  `, id);
+    UPDATE login_sessions
+       SET ended_at = COALESCE(ended_at, NOW()),
+           ended_reason = COALESCE(ended_reason, $2)
+     WHERE id = $1
+  `, id, reason);
 }

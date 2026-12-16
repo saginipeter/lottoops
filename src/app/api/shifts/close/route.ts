@@ -186,7 +186,7 @@ export async function POST(req: NextRequest) {
         },
       });
       await tx.$executeRawUnsafe(
-        `UPDATE login_sessions SET ended_at = COALESCE(ended_at, NOW()) WHERE store_id = $1 AND shift_id = $2 AND ended_at IS NULL`,
+        `UPDATE login_sessions SET ended_at = COALESCE(ended_at, NOW()), ended_reason = COALESCE(ended_reason, 'SHIFT_CLOSED') WHERE store_id = $1 AND shift_id = $2 AND ended_at IS NULL`,
         session.storeId, shift.id,
       );
       await tx.scanLogEntry.create({

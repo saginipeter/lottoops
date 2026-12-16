@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const rememberMe = requestedRememberMe === true;
     const previousToken = req.cookies.get(SESSION_COOKIE)?.value;
     const previousSession = previousToken ? await verifySession(previousToken) : null;
-    if (previousSession?.loginSessionId) await endLoginSession(previousSession.loginSessionId);
+    if (previousSession?.loginSessionId) await endLoginSession(previousSession.loginSessionId, "SESSION_REPLACED");
 
     if (await isMfaRequired(user.id)) {
       const response = clearAuthenticationCookies(NextResponse.json(

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Bookmark, ChevronDown, FileBarChart2, History, Package, RefreshCw, Search, ShieldAlert, Store, TicketCheck, Upload, Users } from "lucide-react";
+import { BarChart3, Bookmark, ChevronDown, FileBarChart2, History, LogIn, Package, RefreshCw, ScanLine, Search, ShieldAlert, Store, TicketCheck, Upload, Users } from "lucide-react";
 import { FinancialReports } from "@/components/reports/financial-reports";
 import { ActivityReport } from "@/components/reports/activity-report";
 import { InventoryStatusReport } from "@/components/reports/inventory-status-report";
@@ -21,9 +21,11 @@ import { StateReportsUploader } from "@/components/owner/state-reports-uploader"
 import { ReportDateFilter, type ReportDateRangeValue } from "@/components/reports/report-date-filter";
 import { TicketStatusLookupReport } from "@/components/reports/ticket-status-lookup-report";
 import { PhysicalInventoryAuditReport } from "@/components/reports/physical-inventory-audit-report";
+import { TicketScanTimeReport } from "@/components/reports/ticket-scan-time-report";
+import { LoginReport } from "@/components/reports/login-report";
 
 type Role = "OWNER" | "MANAGER" | "EMPLOYEE" | "SHIFT_LEAD" | "PLATFORM_ADMIN" | "AUDITOR";
-type ReportKey = "shift-sales" | "activity" | "inventory" | "back-stock-summary" | "physical-inventory" | "inventory-aging" | "discrepancies" | "corrections" | "lifecycle" | "exceptions" | "ai-review" | "whatsapp" | "ticket-reports" | "ticket-status" | "returns" | "shipment-overrides" | "receiving-shipments" | "state-uploads";
+type ReportKey = "shift-sales" | "ticket-scan-times" | "login-report" | "activity" | "inventory" | "back-stock-summary" | "physical-inventory" | "inventory-aging" | "discrepancies" | "corrections" | "lifecycle" | "exceptions" | "ai-review" | "whatsapp" | "ticket-reports" | "ticket-status" | "returns" | "shipment-overrides" | "receiving-shipments" | "state-uploads";
 
 interface ReportOption {
   key: ReportKey;
@@ -38,6 +40,7 @@ const roleRank: Record<Role, number> = { EMPLOYEE: 1, AUDITOR: 2, SHIFT_LEAD: 2,
 
 const reportOptions: ReportOption[] = [
   { key: "shift-sales", label: "Shift Ticket Tracking Report", description: "Tickets tracked, ticket value, register scratch-off sales, and printable shift audit records.", group: "Ticket Tracking & Operations", icon: TicketCheck },
+  { key: "ticket-scan-times", label: "Ticket Scan Time Report", description: "Review the exact stored time for each successfully tracked ticket, with employee, terminal, shift, display, pack, and barcode context.", group: "Ticket Tracking & Operations", icon: ScanLine, minimumRole: "MANAGER" },
   { key: "ticket-status", label: "Ticket Status Lookup", description: "Search a complete ticket barcode and view its current store-scoped status.", group: "Ticket Tracking & Operations", icon: Search },
   { key: "activity", label: "Activity Report", description: "Understand who changed what, when, and from which store.", group: "Ticket Tracking & Operations", icon: History },
   { key: "inventory", label: "Inventory Status", description: "Current stock, active displays, and pack-level inventory posture.", group: "Inventory", icon: Package },
@@ -55,6 +58,7 @@ const reportOptions: ReportOption[] = [
   { key: "shipment-overrides", label: "Shipment Overrides", description: "Review receiving overrides and exception notifications.", group: "Management", icon: Package, minimumRole: "MANAGER" },
   { key: "receiving-shipments", label: "Receiving Shipments", description: "Search historical shipment records, receiver names, and pack counts.", group: "Inventory", icon: Package, minimumRole: "MANAGER" },
   { key: "state-uploads", label: "State Report Uploads", description: "Upload required state reports and supporting evidence.", group: "Management", icon: Upload, minimumRole: "MANAGER" },
+  { key: "login-report", label: "Login Report", description: "Security audit of who signed in and out, when, and on which terminal or shift, independently of Shift Report.", group: "Security & Audit", icon: LogIn, minimumRole: "MANAGER" },
 ];
 
 function canSee(option: ReportOption, role: Role) {
@@ -106,6 +110,8 @@ export function ReportsWorkspace({
   function renderReport() {
     switch (current.key) {
       case "shift-sales": return <FinancialReports dateRange={dateRange} />;
+      case "ticket-scan-times": return <TicketScanTimeReport dateRange={dateRange} />;
+      case "login-report": return <LoginReport dateRange={dateRange} />;
       case "ticket-status": return <TicketStatusLookupReport />;
       case "activity": return <ActivityReport dateRange={dateRange} />;
       case "inventory": return <InventoryStatusReport dateRange={dateRange} canRestoreActivePacks={canRestoreActivePacks} canRestoreBackstockPacks={canRestoreBackstockPacks} />;
