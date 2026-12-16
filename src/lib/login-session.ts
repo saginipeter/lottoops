@@ -27,10 +27,20 @@ export async function endLoginSession(
   reason: LoginSessionEndReason = "LOGOUT",
 ) {
   if (!prisma || !id) return;
-  await prisma.$executeRawUnsafe(`
-    UPDATE login_sessions
-       SET ended_at = COALESCE(ended_at, NOW()),
-           ended_reason = COALESCE(ended_reason, $2)
-     WHERE id = $1
-  `, id, reason);
+  try {
+    await prisma.$executeRawUnsafe(`
+      UPDATE login_sessions
+         SET ended_at = COALESCE(ended_at, NOW()),
+             ended_reason = COALESCE(ended_reason, $2)
+       WHERE id = $1
+    `, id, reason);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes("ended_reason") && !message.includes("42703") && !message.includes("P2022")) throw error;
+    await prisma.$executeRawUnsafe(`
+      UPDATE login_sessions
+         SET ended_at = COALESCE(ended_at, NOW())
+       WHERE id = $1
+    `, id);
+  }
 }

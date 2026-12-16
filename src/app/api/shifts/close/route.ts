@@ -185,10 +185,19 @@ export async function POST(req: NextRequest) {
           closedById: session.userId,
         },
       });
-      await tx.$executeRawUnsafe(
-        `UPDATE login_sessions SET ended_at = COALESCE(ended_at, NOW()), ended_reason = COALESCE(ended_reason, 'SHIFT_CLOSED') WHERE store_id = $1 AND shift_id = $2 AND ended_at IS NULL`,
-        session.storeId, shift.id,
-      );
+      try {
+        await tx.$executeRawUnsafe(
+          `UPDATE login_sessions SET ended_at = COALESCE(ended_at, NOW()), ended_reason = COALESCE(ended_reason, 'SHIFT_CLOSED') WHERE store_id = $1 AND shift_id = $2 AND ended_at IS NULL`,
+          session.storeId, shift.id,
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.includes("ended_reason") && !message.includes("42703") && !message.includes("P2022")) throw error;
+        await tx.$executeRawUnsafe(
+          `UPDATE login_sessions SET ended_at = COALESCE(ended_at, NOW()) WHERE store_id = $1 AND shift_id = $2 AND ended_at IS NULL`,
+          session.storeId, shift.id,
+        );
+      }
       await tx.scanLogEntry.create({
         data: { storeId: session.storeId, action: "SHIFT_CLOSE", performedById: session.userId, detail: `Shift ${shift.shiftNumber ?? "Unnumbered"} closed on terminal ${terminalId}.` },
       });
