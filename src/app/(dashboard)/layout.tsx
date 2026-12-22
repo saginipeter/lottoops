@@ -6,6 +6,7 @@ import { InactivityGuard } from "@/components/auth/inactivity-guard";
 import { AccessProvider } from "@/components/auth/access-context";
 import { SupportChatWidget } from "@/components/support/support-chat-widget";
 import { NavigationHistoryProvider } from "@/components/layout/navigation-history-provider";
+import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
 
 export default async function DashboardLayout({
   children,
@@ -68,6 +69,7 @@ export default async function DashboardLayout({
             ? [{ id: session.storeId, name: session.storeName }]
             : []}
         />}
+        {session && <OnboardingTour userKey={session.userId} role={session.role} />}
       </div>
     </NavigationHistoryProvider>
   );

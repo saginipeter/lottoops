@@ -135,7 +135,7 @@ export function ReportsWorkspace({
   const groups = Array.from(new Set(available.map((option) => option.group)));
   return (
     <div className="space-y-4">
-      <section className="border border-[#cbd5e1] bg-white p-4 shadow-[0_5px_0_rgba(23,35,63,0.06)] sm:p-5" aria-label="Report selector">
+      <section data-tour="reports-display-order" className="border border-[#cbd5e1] bg-white p-4 shadow-[0_5px_0_rgba(23,35,63,0.06)] sm:p-5" aria-label="Report selector">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#087da8]">Report workspace</p>

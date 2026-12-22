@@ -570,3 +570,33 @@ body {
     @apply font-sans;
   }
 }
+
+/* LottoOps onboarding tour: visual guidance only, never a page interaction mask. */
+.lottoops-tour-widget,
+.lottoops-tour-help,
+.lottoops-tour-bubble,
+.lottoops-tour-avatar,
+.lottoops-tour-close,
+.lottoops-tour-control {
+  position: fixed;
+  z-index: 80;
+}
+
+.lottoops-tour-widget { pointer-events: none; width: 88px; height: 88px; }
+.lottoops-tour-avatar { pointer-events: auto; right: 0; bottom: 0; width: 88px; height: 88px; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(23,35,63,.22)); }
+.lottoops-tour-bubble { pointer-events: auto; bottom: 0; border: 1px solid #b7dce8; border-radius: 16px; background: white; padding: 14px; box-shadow: 0 14px 34px rgba(23,35,63,.2); }
+.lottoops-tour-bubble::after { content: ""; position: absolute; right: 24px; bottom: -10px; width: 18px; height: 18px; border-right: 1px solid #b7dce8; border-bottom: 1px solid #b7dce8; background: white; transform: rotate(45deg); }
+.lottoops-tour-close { pointer-events: auto; right: 2px; top: -10px; display: inline-flex; height: 25px; width: 25px; align-items: center; justify-content: center; border-radius: 999px; background: #17233f; color: white; box-shadow: 0 3px 8px rgba(23,35,63,.2); }
+.lottoops-tour-control { pointer-events: auto; display: inline-flex; min-height: 30px; align-items: center; justify-content: center; gap: 4px; border: 1px solid #cbd5e1; background: white; padding: 0 9px; font-size: 11px; font-weight: 800; color: #526078; }
+.lottoops-tour-control:disabled { cursor: not-allowed; opacity: .4; }
+.lottoops-tour-control-primary { border-color: #087da8; background: #087da8; color: white; }
+.lottoops-tour-help { pointer-events: auto; right: 20px; bottom: 18px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #b7dce8; border-radius: 999px; background: white; padding: 9px 13px; color: #087da8; font-size: 12px; font-weight: 900; box-shadow: 0 8px 18px rgba(23,35,63,.16); }
+.lottoops-tour-highlight { pointer-events: none; position: fixed; z-index: 78; border: 3px solid rgba(8,125,168,.78); border-radius: 10px; box-shadow: 0 0 0 6px rgba(8,125,168,.14), 0 0 22px rgba(8,125,168,.3); }
+.lottoops-tour-arrow { pointer-events: none; position: fixed; inset: 0; z-index: 79; width: 100vw; height: 100vh; overflow: visible; }
+.lottoops-tour-arrow line { stroke: #087da8; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 7 6; }
+@media (max-width: 640px) {
+  .lottoops-tour-bubble { right: 12px !important; bottom: 96px !important; width: min(310px, calc(100vw - 24px)) !important; }
+  .lottoops-tour-avatar { right: 0; width: 76px; height: 76px; }
+  .lottoops-tour-widget { width: 76px; height: 76px; right: 12px !important; bottom: 12px !important; }
+  .lottoops-tour-help { right: 12px; bottom: 12px; }
+}

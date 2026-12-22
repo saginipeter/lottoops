@@ -29,7 +29,7 @@ export function ConsoleTopBar({ user }: ConsoleTopBarProps) {
         <div className="hidden text-center text-[10px] sm:block"><p className="text-white/70">Role</p><p className="font-black">{user.role.replaceAll("_", " ")}</p></div>
         <div className="hidden text-center text-[10px] md:block"><p className="text-white/70">Store</p><p className="max-w-32 truncate font-black">{user.storeName}</p></div>
         {onDashboard ? (
-          <LogoutButton label="Sign out" className="inline-flex min-h-11 w-auto items-center gap-2 px-4 text-sm font-black" />
+          <span data-tour="logout"><LogoutButton label="Sign out" className="inline-flex min-h-11 w-auto items-center gap-2 px-4 text-sm font-black" /></span>
         ) : <BackButton fallback={user.role === "EMPLOYEE" ? "/employee" : user.role === "PLATFORM_ADMIN" ? "/platform-admin" : "/"} />}
       </div>
     </header>
