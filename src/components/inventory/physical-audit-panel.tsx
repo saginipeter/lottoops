@@ -15,6 +15,7 @@ interface AuditLine {
   expectedTicket?: number;
   endingExpectedTicket?: number | null;
   variance?: number | null;
+  noTicketToScan?: boolean;
   beginningPhysicalTicket: number | null;
   endingPhysicalTicket: number | null;
   beginningSource?: string;
@@ -44,6 +45,7 @@ interface LiveAuditPack {
   beginningSource: string;
   endingPhysicalTicket: number | null;
   variance: number | null;
+  noTicketToScan?: boolean;
 }
 
 interface InventoryLine {
@@ -139,13 +141,14 @@ export default function PhysicalAuditPanel({ shiftId, audit, activeDisplayPackId
     });
     return sortPhysicalAuditLines(packs.map((pack) => {
       const existing = localLines.find((line) => line.packId === pack.packId);
-      return existing ?? {
+      return existing ? { ...existing, noTicketToScan: pack.noTicketToScan ?? existing.noTicketToScan } : {
         id: pack.lineId ?? `pending-${pack.packId}`,
         packId: pack.packId,
         slotNumber: pack.slotNumber,
         expectedTicket: pack.expectedTicket,
         endingExpectedTicket: pack.endingExpectedTicket,
         variance: pack.variance,
+        noTicketToScan: pack.noTicketToScan,
         beginningPhysicalTicket: pack.beginningPhysicalTicket,
         beginningSource: pack.beginningSource,
         endingPhysicalTicket: pack.endingPhysicalTicket,
@@ -159,7 +162,10 @@ export default function PhysicalAuditPanel({ shiftId, audit, activeDisplayPackId
   // shift can move directly to closing without requiring a phantom scan.
   const lineByPack = new Map(lines.map((line) => [line.packId, line]));
   const beginningScanned = activePackIds.filter((packId) => lineByPack.get(packId)?.beginningPhysicalTicket != null).length;
-  const closingScanned = activePackIds.filter((packId) => lineByPack.get(packId)?.endingPhysicalTicket != null).length;
+  const closingScanned = activePackIds.filter((packId) => {
+    const line = lineByPack.get(packId);
+    return line?.noTicketToScan === true || line?.endingPhysicalTicket != null;
+  }).length;
   const scanned = phase === "beginning" ? beginningScanned : closingScanned;
   const beginningComplete = activeCount === 0 || beginningScanned >= activeCount;
   const closingComplete = audit?.status === "COMPLETED" || activeCount === 0 || closingScanned >= activeCount;
@@ -278,8 +284,8 @@ export default function PhysicalAuditPanel({ shiftId, audit, activeDisplayPackId
             return <tr key={line.id} className={`border-t border-border ${scannedInPhase ? "" : "bg-amber-50/60"}`}>
               <td className="p-2"><span className="font-semibold">Display {line.slotNumber}</span><span className="ml-2 text-text-tertiary">{line.pack?.serialNumber ?? line.packId}</span></td><td className="p-2">{beginning}</td>
               <td className="p-2">{Math.max(beginning - expected, 0)}</td><td className="p-2">{expected}</td>
-              <td className="p-2">{result?.remaining ?? "Not scanned"}</td>
-              <td className="p-2">{result ? `${result.variance > 0 ? "+" : ""}${result.variance}` : "Not scanned"}</td><td className={`p-2 font-semibold ${scannedInPhase ? "text-emerald-700" : "text-amber-700"}`}>{scannedInPhase ? phase === "beginning" && line.beginningSource === "ACTIVATION_SNAPSHOT" ? "Auto-baselined on activation" : "Scanned" : `Needs ${phase === "beginning" ? "opening" : "closing"} scan`}</td>
+              <td className="p-2">{line.noTicketToScan && phase === "ending" ? "0 — no tickets remaining" : result?.remaining ?? "Not scanned"}</td>
+              <td className="p-2">{line.noTicketToScan && phase === "ending" ? "0" : result ? `${result.variance > 0 ? "+" : ""}${result.variance}` : "Not scanned"}</td><td className={`p-2 font-semibold ${scannedInPhase ? "text-emerald-700" : "text-amber-700"}`}>{line.noTicketToScan && phase === "ending" ? "No ticket remaining — recorded as 0" : scannedInPhase ? phase === "beginning" && line.beginningSource === "ACTIVATION_SNAPSHOT" ? "Auto-baselined on activation" : "Scanned" : `Needs ${phase === "beginning" ? "opening" : "closing"} scan`}</td>
             </tr>;
           })}</tbody>
         </table>

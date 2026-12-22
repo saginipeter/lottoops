@@ -5,6 +5,7 @@ export interface ShiftWorkflowAuditLine {
   packId: string;
   beginningPhysicalTicket: number | null;
   endingPhysicalTicket: number | null;
+  noTicketToScan?: boolean;
 }
 
 export function isShiftAuditPhaseComplete(
@@ -17,7 +18,7 @@ export function isShiftAuditPhaseComplete(
     : "endingPhysicalTicket";
 
   return activePackIds.every((packId) =>
-    lines.some((line) => line.packId === packId && line[scannedTicket] != null),
+    lines.some((line) => line.packId === packId && (phase === "ending" && line.noTicketToScan === true || line[scannedTicket] != null)),
   );
 }
 

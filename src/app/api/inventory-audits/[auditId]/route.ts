@@ -13,7 +13,8 @@ type AuditLineRecord = {
   beginningPhysicalTicket: number | null;
   endingPhysicalTicket: number | null;
   variance: number | null;
-  pack: { serialNumber: string; game: { name: string } } | null;
+  slotNumber: string;
+  pack: { serialNumber: string; status: string; currentTicketNumber: number | null; firstTicket: number | null; ticketQuantity: number | null; firstOrLastTicket: string | null; game: { name: string; ticketsPerPack: number | null } } | null;
 };
 
 type DisplaySlotRecord = {
@@ -49,9 +50,7 @@ export async function GET(
         id: true,
         status: true,
         shiftId: true,
-        lines: {
-          include: { pack: { select: { serialNumber: true, game: { select: { name: true } } } } },
-        },
+        lines: { include: { pack: { select: { serialNumber: true, status: true, currentTicketNumber: true, firstTicket: true, ticketQuantity: true, firstOrLastTicket: true, game: { select: { name: true, ticketsPerPack: true } } } } } },
       },
     }) as { id: string; status: string; shiftId: string; lines: AuditLineRecord[] } | null;
     if (!audit) return NextResponse.json({ error: "Audit not found." }, { status: 404 });
@@ -106,8 +105,30 @@ export async function GET(
         endingPhysicalTicket: line?.endingPhysicalTicket ?? null,
         variance: line?.variance ?? null,
         beginningSource: line?.beginningSource ?? "AWAITING_PHYSICAL_SCAN",
+        noTicketToScan: false,
       }];
-    }), (pack) => pack.slotNumber);
+    }).concat(audit.lines.flatMap((line) => {
+      if (line.pack?.status !== "SOLD_OUT" || displaySlots.some((slot) => slot.packId === line.packId)) return [];
+      return [{
+        packId: line.packId,
+        slotNumber: line.slotNumber,
+        serialNumber: line.pack.serialNumber,
+        gameName: line.pack.game.name,
+        currentTicketNumber: 0,
+        firstTicket: line.pack.firstTicket,
+        ticketQuantity: line.pack.ticketQuantity,
+        firstOrLastTicket: line.pack.firstOrLastTicket,
+        ticketsPerPack: line.pack.game.ticketsPerPack,
+        lineId: line.id,
+        expectedTicket: 0,
+        endingExpectedTicket: line.endingExpectedTicket ?? 0,
+        beginningPhysicalTicket: line.beginningPhysicalTicket,
+        endingPhysicalTicket: line.endingPhysicalTicket ?? 0,
+        variance: line.variance ?? 0,
+        beginningSource: line.beginningSource,
+        noTicketToScan: true,
+      }];
+    })), (pack) => pack.slotNumber);
 
     return NextResponse.json({
       audit: { id: audit.id, status: audit.status, shiftId: audit.shiftId },

@@ -28,6 +28,7 @@ interface AuditLine {
   expectedTicket: number;
   beginningPhysicalTicket: number | null;
   endingPhysicalTicket: number | null;
+  pack?: { status: string };
 }
 
 interface ResolvedAuditLine {
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
       if (lockedShift.length === 0) throw new AuditCloseError("The numbered shift is no longer open.", 409);
       const audit = await tx.inventoryAudit.findFirst({
         where: { id: auditId, storeId: session.storeId, shiftId: header.shiftId, status: "OPEN" },
-        include: { lines: true },
+        include: { lines: { include: { pack: { select: { status: true } } } } },
       });
       if (!audit) throw new AuditCloseError("Open audit not found.", 404);
 
@@ -92,6 +93,19 @@ export async function POST(request: NextRequest) {
         return line.beginningPhysicalTicket === null || line.endingPhysicalTicket === null;
       });
       if (incomplete.length > 0) throw new AuditCloseError(`${incomplete.length} display pack audit scan(s) are still required.`, 409);
+
+      const soldOutLines = lines.filter((line) => line.pack?.status === "SOLD_OUT");
+      const soldOutWithoutOpeningScan = soldOutLines.filter((line) => line.beginningPhysicalTicket === null);
+      if (soldOutWithoutOpeningScan.length > 0) {
+        throw new AuditCloseError(`${soldOutWithoutOpeningScan.length} sold-out display pack opening audit scan(s) are still required.`, 409);
+      }
+      for (const line of soldOutLines) {
+        line.endingPhysicalTicket = 0;
+        await tx.inventoryAuditLine.update({
+          where: { id: line.id },
+          data: { endingExpectedTicket: 0, endingPhysicalTicket: 0, variance: 0 },
+        });
+      }
 
       const resolved: ResolvedAuditLine[] = activePacks.map((pack) => {
         const line = lineByPack.get(pack.id)!;

@@ -20,6 +20,7 @@ type ActiveAuditPack = {
   gameName: string;
   beginningPhysicalTicket: number | null;
   endingPhysicalTicket: number | null;
+  noTicketToScan?: boolean;
 };
 
 type AuditSnapshot = {
@@ -271,7 +272,7 @@ export function ShiftWorkflow({
               const scanned = step === "beginning" ? pack.beginningPhysicalTicket != null : pack.endingPhysicalTicket != null;
               return <li key={pack.packId} className="flex items-center justify-between gap-3 px-3 py-3 text-sm">
                 <span className="min-w-0"><span className="font-black">Display {String(pack.slotNumber).padStart(2, "0")}</span><span className="ml-2 text-slate-600">{pack.gameName} · Pack {pack.serialNumber}</span></span>
-                <span className={scanned ? "shrink-0 font-bold text-emerald-700" : "shrink-0 font-bold text-amber-700"}>{scanned ? "Scanned" : "Scan required"}</span>
+                <span className={scanned ? "shrink-0 text-right font-bold text-emerald-700" : "shrink-0 text-right font-bold text-amber-700"}>{pack.noTicketToScan && step === "ending" ? <>No ticket remaining<br /><span className="text-xs font-semibold">Closing recorded as 0</span></> : scanned ? "Scanned" : "Scan required"}</span>
               </li>;
             })}
           </ul>}
