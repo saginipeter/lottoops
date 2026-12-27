@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import Image from "next/image";
 import { ArrowLeft, ArrowRight, CircleHelp, X } from "lucide-react";
 
 import "driver.js/dist/driver.css";
@@ -10,7 +9,6 @@ import "driver.js/dist/driver.css";
 type TourRole = "cashier" | "manager";
 type TourStep = { id: string; title: string; text: string; target: string; href: string };
 type Props = { userKey: string; role: string };
-type AvatarPosition = { x: number; y: number };
 
 const CASHIER_STEPS: TourStep[] = [
   { id: "shift", title: "Choose your shift", text: "Select Shift 1 or Shift 2 before you begin work.", target: "[data-tour='shift-selection']", href: "/shifts" },
@@ -30,14 +28,7 @@ const MANAGER_STEPS: TourStep[] = [
   { id: "logout", title: "Sign out cleanly", text: "Sign out fully before another person uses this machine.", target: "[data-tour='logout']", href: "/" },
 ];
 
-const AVATAR_SIZE = 88;
 function storageKey(userKey: string) { return `lottoops.onboarding-tour.${userKey}`; }
-function positionKey(userKey: string) { return `lottoops.onboarding-tour-position.${userKey}`; }
-function clampPosition(position: AvatarPosition): AvatarPosition {
-  const maxX = Math.max(8, window.innerWidth - AVATAR_SIZE - 8);
-  const maxY = Math.max(8, window.innerHeight - AVATAR_SIZE - 8);
-  return { x: Math.min(Math.max(8, position.x), maxX), y: Math.min(Math.max(8, position.y), maxY) };
-}
 
 export function OnboardingTour({ userKey, role }: Props) {
   const pathname = usePathname();
@@ -48,8 +39,6 @@ export function OnboardingTour({ userKey, role }: Props) {
   const [index, setIndex] = useState(0);
   const [dontShowAgain, setDontShowAgain] = useState(false);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
-  const [avatarPosition, setAvatarPosition] = useState<AvatarPosition | null>(null);
-  const dragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null);
   const current = steps[index];
 
   const measureTarget = useCallback(() => {
@@ -63,27 +52,10 @@ export function OnboardingTour({ userKey, role }: Props) {
     try {
       const saved = window.localStorage.getItem(storageKey(userKey));
       if (!saved) window.setTimeout(() => setOpen(true), 700);
-      const savedPosition = window.localStorage.getItem(positionKey(userKey));
-      if (savedPosition) {
-        const parsed = JSON.parse(savedPosition) as AvatarPosition;
-        if (Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) setAvatarPosition(clampPosition(parsed));
-      }
     } catch {
       window.setTimeout(() => setOpen(true), 700);
     }
-    setAvatarPosition((position) => position ?? clampPosition({ x: window.innerWidth - 108, y: window.innerHeight - 108 }));
   }, [userKey]);
-
-  useEffect(() => {
-    if (!avatarPosition) return;
-    try { window.localStorage.setItem(positionKey(userKey), JSON.stringify(avatarPosition)); } catch { /* local storage can be unavailable */ }
-  }, [avatarPosition, userKey]);
-
-  useEffect(() => {
-    const handleResize = () => setAvatarPosition((position) => position ? clampPosition(position) : position);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
 
   useEffect(() => {
     measureTarget();
@@ -123,40 +95,13 @@ export function OnboardingTour({ userKey, role }: Props) {
     if (!document.querySelector(steps[0].target) && pathname !== steps[0].href) router.push(steps[0].href);
   }
 
-  function handleAvatarPointerDown(event: React.PointerEvent<HTMLImageElement>) {
-    if (!avatarPosition) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { pointerId: event.pointerId, offsetX: event.clientX - avatarPosition.x, offsetY: event.clientY - avatarPosition.y };
-  }
-
-  function handleAvatarPointerMove(event: React.PointerEvent<HTMLImageElement>) {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    setAvatarPosition(clampPosition({ x: event.clientX - drag.offsetX, y: event.clientY - drag.offsetY }));
-  }
-
-  function handleAvatarPointerUp(event: React.PointerEvent<HTMLImageElement>) {
-    if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
-  }
-
   if (!open) return <button type="button" onClick={startTour} className="lottoops-tour-help" aria-label="Help / Tour"><CircleHelp size={18} /> <span>Help / Tour</span></button>;
-  if (!avatarPosition) return null;
-
-  const widget = avatarPosition;
-  const bubbleWidth = 310;
-  const bubbleLeft = Math.max(12, widget.x - bubbleWidth + 28);
-  const bubbleTop = Math.max(12, widget.y - 176);
-  const sourceX = widget.x + AVATAR_SIZE / 2;
-  const sourceY = widget.y + 24;
-  const targetX = targetRect ? targetRect.left + targetRect.width / 2 : sourceX;
-  const targetY = targetRect ? targetRect.top + targetRect.height / 2 : sourceY;
 
   return <>
     {targetRect && <div className="lottoops-tour-highlight" style={{ left: Math.max(4, targetRect.left - 6), top: Math.max(4, targetRect.top - 6), width: targetRect.width + 12, height: targetRect.height + 12 }} aria-hidden="true" />}
-    {targetRect && <svg className="lottoops-tour-arrow" aria-hidden="true"><defs><marker id="lottoops-tour-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#087da8" /></marker></defs><line x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} markerEnd="url(#lottoops-tour-arrowhead)" /></svg>}
-    <div className="lottoops-tour-widget" style={{ left: widget.x, top: widget.y }} role="dialog" aria-label="LottoOps onboarding guide">
+    <div className="lottoops-tour-widget" role="dialog" aria-label="LottoOps onboarding guide">
       <button type="button" className="lottoops-tour-close" onClick={() => close()} aria-label="Pause tour"><X size={15} /></button>
-      <div className="lottoops-tour-bubble" style={{ left: bubbleLeft - widget.x, top: bubbleTop - widget.y, width: bubbleWidth }}>
+      <div className="lottoops-tour-bubble">
         <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#087da8]">{tourRole === "manager" ? "Manager guide" : "Cashier guide"} · {index + 1}/{steps.length}</p>
         <h2 className="mt-1 text-base font-black text-[#17233f]">{current.title}</h2>
         <p className="mt-1 text-sm leading-5 text-slate-600">{current.text}</p>
@@ -166,7 +111,6 @@ export function OnboardingTour({ userKey, role }: Props) {
           <div className="ml-auto flex gap-1.5"><button type="button" onClick={() => goToStep(index - 1)} disabled={index === 0} className="lottoops-tour-control" aria-label="Back"><ArrowLeft size={14} /></button><button type="button" onClick={() => goToStep(index + 1)} className="lottoops-tour-control lottoops-tour-control-primary">{index === steps.length - 1 ? "Done" : "Next"}<ArrowRight size={14} /></button></div>
         </div>
       </div>
-      <Image src="/brand/lottoops-guide-robot-transparent.png" alt="LottoOps guide robot" width={88} height={88} className="lottoops-tour-avatar" onPointerDown={handleAvatarPointerDown} onPointerMove={handleAvatarPointerMove} onPointerUp={handleAvatarPointerUp} onPointerCancel={handleAvatarPointerUp} draggable={false} />
     </div>
   </>;
 }
