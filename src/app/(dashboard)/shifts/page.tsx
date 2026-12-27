@@ -42,7 +42,11 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
           <div className="w-full max-w-xl border border-amber-300 bg-white p-6 shadow-sm sm:p-8">
             <h1 className="text-2xl font-black text-[#17233f]">Unable to verify shift status</h1>
             <p className="mt-3 text-sm leading-6 text-slate-600">LottoOps cannot confirm that a shift is open or that its opening audit is complete while the database is unavailable. Ticket tracking remains locked until the connection is restored.</p>
-            <BackButton fallback={session.role === "EMPLOYEE" ? "/employee" : "/"} className="mt-5 border-2 border-[#17233f] bg-[#17233f] px-5 text-sm text-white hover:bg-[#24365e]" />
+            <BackButton
+              fallback={session.role === "EMPLOYEE" ? "/employee" : "/"}
+              dashboardHref={session.role === "EMPLOYEE" ? "/employee" : session.role === "OWNER" ? "/owner" : session.role === "PLATFORM_ADMIN" ? "/platform-admin" : "/"}
+              className="mt-5 border-2 border-[#17233f] bg-[#17233f] px-5 text-sm text-white hover:bg-[#24365e]"
+            />
           </div>
         </main>
       </div>

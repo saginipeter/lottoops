@@ -16,7 +16,14 @@ interface ConsoleTopBarProps {
 
 export function ConsoleTopBar({ user }: ConsoleTopBarProps) {
   const pathname = usePathname();
-  const onDashboard = pathname === "/";
+  const dashboardHref = user.role === "EMPLOYEE"
+    ? "/employee"
+    : user.role === "PLATFORM_ADMIN"
+      ? "/platform-admin"
+      : user.role === "OWNER"
+        ? "/owner"
+        : "/";
+  const onDashboard = pathname === dashboardHref;
 
   return (
     <header className="console-header flex min-h-[68px] shrink-0 items-center gap-3 border-b-2 border-[#075f7d] bg-[#0d82a6] px-3 text-white shadow-[0_3px_0_rgba(7,95,125,0.2)] sm:px-6">
@@ -30,7 +37,7 @@ export function ConsoleTopBar({ user }: ConsoleTopBarProps) {
         <div className="hidden text-center text-[10px] md:block"><p className="text-white/70">Store</p><p className="max-w-32 truncate font-black">{user.storeName}</p></div>
         {onDashboard ? (
           <span data-tour="logout"><LogoutButton label="Sign out" className="inline-flex min-h-11 w-auto items-center gap-2 px-4 text-sm font-black" /></span>
-        ) : <BackButton fallback={user.role === "EMPLOYEE" ? "/employee" : user.role === "PLATFORM_ADMIN" ? "/platform-admin" : "/"} />}
+        ) : <BackButton fallback={dashboardHref} dashboardHref={dashboardHref} />}
       </div>
     </header>
   );

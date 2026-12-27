@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/get-session";
 
 import { Header } from "@/components/layout/header";
 import { PageToolbar } from "@/components/ui/page-toolbar";
@@ -22,6 +23,7 @@ export default async function PackDetailsPage({
 }: Props) {
 
   const { id } = await params;
+  const session = await getSession();
 
   const pack = await prisma.pack.findUnique({
     where: {
@@ -56,7 +58,11 @@ export default async function PackDetailsPage({
         title={`Pack ${pack.packNumber}`}
         subtitle={pack.game.name}
         actions={
-          <BackButton fallback="/inventory/back-stock" className="min-h-9 border-border bg-surface px-3 text-xs text-text hover:bg-surface-soft focus-visible:outline-accent" />
+          <BackButton
+            fallback="/inventory/back-stock"
+            dashboardHref={session?.role === "EMPLOYEE" ? "/employee" : session?.role === "OWNER" ? "/owner" : session?.role === "PLATFORM_ADMIN" ? "/platform-admin" : "/"}
+            className="min-h-9 border-border bg-surface px-3 text-xs text-text hover:bg-surface-soft focus-visible:outline-accent"
+          />
         }
       />
 

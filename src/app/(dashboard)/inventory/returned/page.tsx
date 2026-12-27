@@ -69,7 +69,11 @@ export default async function ReturnedTicketsPage() {
         title="Returned Tickets"
         subtitle="Active-display removal history, including restored packs"
         actions={
-          <BackButton fallback="/inventory/back-stock" className="min-h-9 border-border bg-surface px-3 text-xs text-text hover:bg-surface-soft focus-visible:outline-accent" />
+          <BackButton
+            fallback="/inventory/back-stock"
+            dashboardHref={session.role === "EMPLOYEE" ? "/employee" : session.role === "OWNER" ? "/owner" : session.role === "PLATFORM_ADMIN" ? "/platform-admin" : "/"}
+            className="min-h-9 border-border bg-surface px-3 text-xs text-text hover:bg-surface-soft focus-visible:outline-accent"
+          />
         }
       />
 

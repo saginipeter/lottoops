@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { Home } from "lucide-react";
 import { BackButton } from "@/components/layout/back-button";
 
 interface OwnerShellHeaderProps {
@@ -17,11 +15,12 @@ export function OwnerShellHeader({ title, subtitle, context, backHref = "/", bac
         <h1 className="truncate text-sm font-black uppercase tracking-[0.08em]">{title}</h1>
         <p className="truncate text-xs text-text-secondary">{subtitle} · {context}</p>
       </div>
-      <BackButton fallback={backHref} className="border-chrome bg-chrome px-3 text-xs text-white hover:bg-sidebar-active" />
-      <Link href={backHref} className="inline-flex min-h-11 items-center gap-2 border-2 border-chrome bg-chrome px-3 text-xs font-black text-white hover:bg-sidebar-active" aria-label={backLabel}>
-        <Home size={15} />
-        <span className="hidden sm:inline">{backLabel}</span>
-      </Link>
+      <BackButton
+        fallback={backHref}
+        dashboardHref="/owner"
+        dashboardLabel="Dashboard"
+        className="border-chrome bg-chrome px-3 text-xs text-white hover:bg-sidebar-active"
+      />
     </header>
   );
 }

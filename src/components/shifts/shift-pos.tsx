@@ -152,7 +152,7 @@ export function ShiftPos({
         <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h3 className="font-black">Latest activity</h3>{shiftEvents.length === 0 ? <p className="mt-3 text-sm text-slate-500">No activity recorded yet.</p> : <div className="mt-3 grid gap-2 sm:grid-cols-2">{shiftEvents.slice(0, 6).map((event) => <div key={event.id} className="rounded-lg bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">{event.action.replaceAll("_", " ")}</p><p className="mt-1 text-sm">{event.detail}</p></div>)}</div>}</section>
       </>}
       {!shift && recentClosedShift && <div className="mt-3"><ReportActions key={recentClosedShift.id} loadDocument={() => loadShiftReportDocument(recentClosedShift.id)} /></div>}
-    </main><div className="mx-auto flex max-w-[1180px] justify-between px-5 pb-5 text-xs font-semibold text-slate-500 sm:px-8"><BackButton fallback="/" className="min-h-11 border-0 bg-transparent px-0 text-xs font-semibold text-slate-500 hover:bg-transparent hover:text-[#1688ff] focus-visible:outline-[#1688ff]" /><span>Shift management · {terminalId}</span></div>
+    </main><div className="mx-auto flex max-w-[1180px] justify-between px-5 pb-5 text-xs font-semibold text-slate-500 sm:px-8"><BackButton fallback="/" dashboardHref={isEmployee ? "/employee" : "/"} className="min-h-11 border-0 bg-transparent px-0 text-xs font-semibold text-slate-500 hover:bg-transparent hover:text-[#1688ff] focus-visible:outline-[#1688ff]" /><span>Shift management · {terminalId}</span></div>
   </div>;
 }
 
