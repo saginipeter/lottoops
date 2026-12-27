@@ -140,12 +140,12 @@ test("manager and owner main workspaces expose the prominent TV launcher, but em
   assert.match(owner, /<button[^>]*disabled=""/);
 });
 
-test("dashboard restores stock shortcuts without duplicating inventory in Manage Workspace and keeps TV rightmost", () => {
+test("dashboard restores stock shortcuts without duplicating inventory in Management Workspace and keeps TV rightmost", () => {
   const html = renderToStaticMarkup(createElement(PosHomeDashboard, {
     storeName: "Store A", storeId: "owned-a", role: "MANAGER", grantedPermissions: [], tvStores: stores,
   }));
   assert.match(html, /class="ml-auto flex items-center gap-3">[\s\S]*?<a href="\/admin"/);
-  assert.ok(html.includes("Manage Workspace"));
+  assert.ok(html.includes("Management Workspace"));
   assert.ok(html.indexOf('aria-label="POS operations"') < html.indexOf("TV Display Board"));
   assert.ok(html.includes('aria-label="Operations Alerts"'));
   assert.equal([...html.matchAll(/href="\/alerts"/g)].length, 1);
@@ -155,10 +155,10 @@ test("dashboard restores stock shortcuts without duplicating inventory in Manage
   assert.equal([...html.matchAll(/href="\/inventory\/back-stock"/g)].length, 1);
   assert.ok(html.includes('href="/admin/inventory"'));
   const workspaceSource = readFileSync("src/app/(dashboard)/admin/page.tsx", "utf8");
-  assert.ok(!workspaceSource.includes('href: "/admin/inventory"'), "Manage Workspace should not repeat the inventory card");
+  assert.ok(!workspaceSource.includes('href: "/admin/inventory"'), "Management Workspace should not repeat the inventory card");
   assert.ok(!html.includes('href="/admin/reports"'));
   assert.ok(!html.includes('href="/display-slots"'));
   assert.ok(!html.includes('aria-label="Management &amp; oversight"'));
   const employee = renderToStaticMarkup(createElement(PosHomeDashboard, { storeName: "Store A", role: "EMPLOYEE", grantedPermissions: [] }));
-  assert.ok(!employee.includes("Manage Workspace"));
+  assert.ok(!employee.includes("Management Workspace"));
 });
