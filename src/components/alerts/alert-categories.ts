@@ -15,7 +15,7 @@ export const alertCategories: Array<{ id: AlertCategory; label: string }> = [
 export function getAlertCategory(type: string): AlertCategory {
   if (type === "LOW_TICKETS") return "LOW_STOCK";
   if (type === "STALE_RECEIVING" || type === "SHIPMENT_OVERRIDE" || type === "DUPLICATE_PACK") return "SHIPMENT";
-  if (type === "INCOMPLETE_AUDIT" || type === "INVENTORY_AUDIT_VARIANCE" || type === "PACK_UPDATE") return "AUDIT";
+  if (type === "INCOMPLETE_AUDIT" || type === "INVENTORY_AUDIT_VARIANCE" || type === "REGISTER_SALES_VARIANCE" || type === "PACK_UPDATE") return "AUDIT";
   if (type === "SECURITY" || type.startsWith("SECURITY_")) return "SECURITY";
   if (type === "RETURN_REQUEST" || type === "TICKET_RETURN_REVIEW") return "RETURN";
   if (type === "TICKET_EXCEPTION" || type === "EXPECTED_TICKET_MISMATCH" || type === "WRONG_PACK_OR_GAME") return "TICKET";
@@ -40,6 +40,10 @@ export function getAlertResolutionGuidance(type: string): AlertResolutionGuidanc
   if (type === "INVENTORY_AUDIT_VARIANCE") return {
     steps: ["Recount the tickets in the named pack.", "Compare the physical count with the audit and record an explanation before making any stock correction."],
     href: "/shifts", linkLabel: "Review Shift Audits",
+  };
+  if (type === "REGISTER_SALES_VARIANCE") return {
+    steps: ["Compare the cash register total with the system-tracked ticket value shown in the shift report.", "Review the shift and register records, then document the resolution before clearing this alert."],
+    href: "/reports", linkLabel: "Review Shift Reports",
   };
   if (type === "TICKET_EXCEPTION" || type === "EXPECTED_TICKET_MISMATCH") return {
     steps: ["No ticket was tracked for the wrong ticket scan.", "Check the expected ticket number and scan that ticket next. Review the pack and shift if the numbers still do not match."],

@@ -20,12 +20,22 @@ export default async function DashboardLayout({
         select: { storeNumber: true, address: true, phone: true, timezone: true },
       })
     : null;
+  const sessionShift = session?.shiftId && prisma
+    ? await prisma.shift.findFirst({
+        where: { id: session.shiftId, storeId: session.storeId },
+        select: { status: true },
+      })
+    : null;
+  const shiftStatusLabel = session?.shiftNumber != null
+    ? `Shift ${session.shiftNumber} ${sessionShift?.status === "OPEN" ? "Open" : "Closed"}`
+    : null;
 
   const user = session
     ? {
         name: session.name,
         role: session.role,
         storeName: session.role === "OWNER" ? "All Stores" : session.storeName ?? "My Store",
+        shiftStatusLabel,
         grantedPermissions: session.grantedPermissions ?? [],
         storeNumber: store?.storeNumber ?? null,
         storeAddress: store?.address ?? null,
@@ -42,6 +52,7 @@ export default async function DashboardLayout({
         name: "Staff",
         role: "EMPLOYEE" as const,
         storeName: "Store",
+        shiftStatusLabel: null,
         storeNumber: null,
         storeAddress: null,
         storePhone: null,

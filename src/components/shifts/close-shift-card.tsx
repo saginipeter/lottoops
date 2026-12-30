@@ -105,7 +105,7 @@ export default function CloseShiftCard({
 
       <Panel className="p-6">
         <label className="mb-4 block text-sm font-medium">
-          Register Scratch Off Sales
+          Add sales from cash register
           <input type="number" min="0" step="0.01" value={registerScratchOffSales}
             onChange={(event) => setRegisterScratchOffSales(event.target.value)}
             className="mt-2 block w-full rounded-md border border-border px-3 py-2" />

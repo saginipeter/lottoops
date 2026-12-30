@@ -38,9 +38,11 @@ test("operational alerts expose readable pack/game labels and persist manager cl
         assert.match(sql, /CONCAT\('Pack ', p\.id\)/);
         assert.match(sql, /g\."gameNumber"/);
         assert.match(sql, /current_display\."slotNumber" AS "currentDisplayNumber"/);
+        assert.match(sql, /returned_shift\.shift_number AS "shiftNumber"/);
+        assert.match(sql, /returned_ticket\.store_id = n\.store_id/);
         assert.match(sql, /current_display\."storeId" = n\.store_id/);
         assert.doesNotMatch(sql, /COALESCE\(p\."packNumber", p\."serialNumber"\)/);
-        return [{ ...notification, currentDisplayNumber: notificationDisplayNumber }];
+        return [{ ...notification, currentDisplayNumber: notificationDisplayNumber, shiftNumber: 2 }];
       }
       if (sql.includes("FROM inventory_notifications WHERE id = $1")) {
         return [{ exists: values[0] === notification.id && values[1] === "store" && values[2] === "TICKET_EXCEPTION" }];
@@ -95,6 +97,14 @@ test("operational alerts expose readable pack/game labels and persist manager cl
   assert.equal(getOperationalAlertDisplayLabel(exception), "Display 08");
   assert.ok(exception.detail.includes("Game #0042"));
   assert.ok(!exception.detail.includes("12345678901"));
+
+  notification.notificationType = "TICKET_RETURN_REVIEW";
+  const returnedResponse = await GET();
+  const returnedData = await returnedResponse.json();
+  const returnedAlert = returnedData.alerts.find((alert: { type: string }) => alert.type === "TICKET_RETURN_REVIEW");
+  assert.equal(returnedAlert.shiftNumber, 2);
+  assert.equal(returnedAlert.createdAt, "2026-11-11T18:00:00.000Z");
+  notification.notificationType = "TICKET_EXCEPTION";
 
   notificationDisplayNumber = null;
   notification.detail = "Employee scanned an out-of-order ticket for Pack #00017 · Game #0042 at Display 09; expected ticket 002.";

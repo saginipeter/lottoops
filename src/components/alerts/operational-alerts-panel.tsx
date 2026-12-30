@@ -8,7 +8,7 @@ import { alertCategories, filterAndSortAlerts, getAlertResolutionGuidance, type 
 import { formatReportTimestamp } from "@/lib/report-timestamp";
 import { getOperationalAlertDisplayLabel } from "@/lib/alert-display-number";
 
-interface OperationalAlert { id: string; alertKey: string; type: string; severity: string; title: string; detail: string; createdAt: string; entityId: string; packNumber?: string | null; gameNumber?: string | null; displayNumber?: string | null; }
+interface OperationalAlert { id: string; alertKey: string; type: string; severity: string; title: string; detail: string; createdAt: string; entityId: string; packNumber?: string | null; gameNumber?: string | null; displayNumber?: string | null; shiftNumber?: number | null; }
 
 const severityStyle: Record<string, string> = { URGENT: "border-red-300 bg-red-50 text-red-800", HIGH: "border-orange-300 bg-orange-50 text-orange-800", MEDIUM: "border-amber-300 bg-amber-50 text-amber-800" };
 
@@ -98,7 +98,7 @@ export function OperationalAlertsPanel({ category: selectedCategory, onCategoryC
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-1 items-start gap-2"><Clock3 size={15} className="mt-0.5 shrink-0" /><div className="min-w-0">
                     <p className="text-sm font-semibold">{alert.title} <span className="ml-1 text-[10px] uppercase">{alert.severity}</span></p>
-                    <p className="mt-1 text-[11px] font-medium opacity-80">Reported {formatReportTimestamp(alert.createdAt)}</p>
+                    <p className="mt-1 text-[11px] font-medium opacity-80">Reported {formatReportTimestamp(alert.createdAt)}{alert.type === "TICKET_RETURN_REVIEW" && alert.shiftNumber != null ? ` · Shift ${alert.shiftNumber}` : ""}</p>
                     {identityLabels.length > 0 && <p className="mt-1 text-xs font-bold">{identityLabels.join(" · ")}</p>}
                     <p className="mt-1 break-words text-xs">{alert.detail}</p>
                   </div></div>

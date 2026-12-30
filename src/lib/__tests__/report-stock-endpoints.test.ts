@@ -58,6 +58,7 @@ test("report endpoints expose historical, shift-scoped stock and finalized-sales
     { serialNumber: "000123", game: { gameNumber: "0042", name: "Lucky Game", price: "5.00" }, status: "BACK_STOCK", ticketPrice: "5.00", ticketQuantity: 150, cost: "712.50", retailValue: "750.00", receivedAt: new Date("2026-10-01T08:00:00Z"), activatedAt: null },
     { serialNumber: "000124", game: { gameNumber: "0019", name: "Other Game", price: "2.00" }, status: "BACK_STOCK", ticketPrice: "2.00", ticketQuantity: 300, cost: "570.00", retailValue: "600.00", receivedAt: new Date("2026-10-02T08:00:00Z"), activatedAt: new Date("2026-10-03T08:00:00Z") },
   ];
+  const inventoryQueries: Array<{ where: Record<string, unknown> }> = [];
   const queries: Array<{ where: Record<string, unknown>; include: { lines: { include: { pack: { include: { game: { select: Record<string, boolean> } } } } } } }> = [];
   const fakePrisma = {
     shift: {
@@ -72,6 +73,7 @@ test("report endpoints expose historical, shift-scoped stock and finalized-sales
     pack: {
       findMany: async (query: { where: { storeId: string } }) => {
         assert.equal(query.where.storeId, "store-authorized");
+        inventoryQueries.push(query as { where: Record<string, unknown> });
         return inventoryPacks;
       },
     },
@@ -128,6 +130,15 @@ test("report endpoints expose historical, shift-scoped stock and finalized-sales
     assert.equal(rows[0][9], "Activation Date/Timestamp");
     assert.equal(rows[1][9], "Not activated");
     assert.equal(rows[2][9], "Oct 3, 2026, 3:00 AM");
+    assert.match(response.headers.get("Content-Disposition") ?? "", /inventory_2026-10-01_2026-10-02\.csv/);
+    const inventoryDateScope = inventoryQueries.at(-1)?.where.OR as Array<Record<string, unknown>>;
+    assert.deepEqual(inventoryDateScope[0], { status: { in: ["BACK_STOCK", "ACTIVE"] } });
+    const receivedRange = inventoryDateScope[1].receivedAt as { gte: Date; lte: Date };
+    assert.ok(receivedRange.gte instanceof Date);
+    assert.ok(receivedRange.lte instanceof Date);
+    const allInventory = await getExport(exportRequest("inventory", "csv", "", ""));
+    assert.match(allInventory.headers.get("Content-Disposition") ?? "", /inventory_all\.csv/);
+    assert.equal(inventoryQueries.at(-1)?.where.OR, undefined, "no date range returns the complete inventory snapshot");
   });
 
   await context.test("three-game example is 450 opening / 50 tracked / 400 ending / $250 value / $237.50 cost", async () => {
@@ -154,7 +165,8 @@ test("report endpoints expose historical, shift-scoped stock and finalized-sales
       });
       assert.equal(games.find((game: { id: string }) => game.id === "game-b").gameNumber, "002");
     }
-    assert.deepEqual(queries[1].where.closedAt, {
+    const octoberShiftQuery = queries.find((query) => (query.where.closedAt as { gte?: Date } | undefined)?.gte?.toISOString() === "2026-10-01T05:00:00.000Z");
+    assert.deepEqual(octoberShiftQuery?.where.closedAt, {
       gte: new Date("2026-10-01T05:00:00.000Z"), lte: new Date("2026-10-03T04:59:59.999Z"),
     });
 

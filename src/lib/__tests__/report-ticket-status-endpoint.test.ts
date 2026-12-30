@@ -64,6 +64,12 @@ test("Reports ticket status lookup authenticates, authorizes Reports access, sco
   assert.equal(payload.status, "Active");
   assert.equal(payload.pack.displayNumber, "08");
   assert.equal(payload.trackedAt, null);
+  const firstTicketResponse = await GET(request("12340000001001"));
+  assert.equal(firstTicketResponse.status, 200);
+  assert.equal((await firstTicketResponse.json()).status, "Sold Out", "the first ticket in the recorded pack range resolves");
+  const lastTicketResponse = await GET(request("12340000001010"));
+  assert.equal(lastTicketResponse.status, 200);
+  assert.equal((await lastTicketResponse.json()).status, "Active", "the final ticket in the recorded pack range resolves");
   const packQuery = packQueries[0] as { where: { storeId: string; gameNumber: { in: string[] }; packNumber: { in: string[] } } };
   assert.equal(packQuery.where.storeId, "authorized-store");
   assert.deepEqual(packQuery.where.gameNumber.in, ["1234"]);

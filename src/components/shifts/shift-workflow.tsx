@@ -41,11 +41,13 @@ export function ShiftWorkflow({
   shift,
   step,
   activeDisplayPackIds,
+  expectedSales = 0,
   isClosed = false,
 }: {
   shift: ShiftInfo;
   step: ShiftWorkflowStep;
   activeDisplayPackIds: string[];
+  expectedSales?: number;
   isClosed?: boolean;
 }) {
   const terminalId = shift.terminalId ?? "";
@@ -211,7 +213,7 @@ export function ShiftWorkflow({
 
   async function closeShift() {
     if (registerScratchOffSales === "" || !Number.isFinite(Number(registerScratchOffSales)) || Number(registerScratchOffSales) < 0) {
-      setError("Enter a valid Register Scratch Off Sales amount before closing this shift.");
+      setError("Enter the cash register sales total before closing this shift.");
       return;
     }
     setLoading(true);
@@ -314,7 +316,7 @@ export function ShiftWorkflow({
       {step === "close" && <section className="border-2 border-emerald-600 bg-white p-6 shadow-md sm:p-9">
         {(closed || isClosed) ? <div role="status" aria-live="polite">
           <div className="flex items-center gap-3"><CheckCircle2 className="text-emerald-700" size={32} /><h2 className="text-2xl font-black">Shift closed successfully</h2></div>
-          <p className="mt-3 text-base font-semibold text-slate-700">The ending audit and Register Scratch Off Sales were recorded. Review or print the shift report, then sign out before the next employee uses this terminal.</p>
+          <p className="mt-3 text-base font-semibold text-slate-700">The ending audit and cash register sales were recorded. Review or print the shift report, then sign out before the next employee uses this terminal.</p>
           <div className="mt-6 space-y-5">
             <section className="border border-slate-200 bg-slate-50 p-4 sm:p-5" aria-label="Finalized shift report">
               <h3 className="mb-3 text-lg font-black">Finalized Shift Report</h3>
@@ -330,14 +332,21 @@ export function ShiftWorkflow({
         </div> : <>
           <div className="flex items-start gap-4"><CheckCircle2 className="mt-1 shrink-0 text-emerald-700" size={34} /><div>
             <h2 className="operator-guidance mt-3 p-4 text-left text-emerald-950">Ending audit successful, please enter scratch-off sales and close the shift</h2>
-            <p className="mt-3 text-sm text-slate-600">The ending physical audit is complete. Register Scratch Off Sales and submit to close this shift.</p>
+            <p className="mt-3 text-sm text-slate-600">The ending physical audit is complete. Enter sales from the cash register and submit to close this shift.</p>
           </div></div>
           <div className="mt-7 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <label className="block text-sm font-bold text-slate-700">Register Scratch Off Sales
-              <input type="number" inputMode="decimal" min="0" step="0.01" value={registerScratchOffSales} onChange={(event) => setRegisterScratchOffSales(event.target.value)} placeholder="0.00" className="mt-2 min-h-14 w-full border-2 border-slate-300 px-4 text-2xl font-black outline-none focus:border-[#087da8]" />
-            </label>
+            <div className="space-y-3">
+              <div className="border border-[#b7dce8] bg-[#eaf8fc] px-4 py-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-[#087da8]">Expected system sales</p>
+                <p className="mt-1 text-xl font-black text-[#17233f]">${expectedSales.toFixed(2)}</p>
+              </div>
+              <label className="block text-sm font-bold text-slate-700">Add sales from cash register
+                <input type="number" inputMode="decimal" min="0" step="0.01" value={registerScratchOffSales} onChange={(event) => setRegisterScratchOffSales(event.target.value)} placeholder="0.00" className="mt-2 min-h-14 w-full border-2 border-slate-300 px-4 text-2xl font-black outline-none focus:border-[#087da8]" />
+              </label>
+              {registerScratchOffSales !== "" && Number.isFinite(Number(registerScratchOffSales)) && <p className={`text-sm font-bold ${Math.abs(Number(registerScratchOffSales) - expectedSales) < 0.005 ? "text-emerald-700" : "text-amber-800"}`}>Difference from expected: ${(Number(registerScratchOffSales) - expectedSales).toFixed(2)}</p>}
+            </div>
             <button type="button" onClick={() => { void closeShift(); }} disabled={loading || registerScratchOffSales === "" || !Number.isFinite(Number(registerScratchOffSales)) || Number(registerScratchOffSales) < 0} className="inline-flex min-h-14 items-center justify-center gap-2 bg-[#17233f] px-6 text-base font-black text-white hover:bg-[#24365e] disabled:cursor-not-allowed disabled:bg-slate-300">
-              {loading ? <LoaderCircle size={19} className="animate-spin" /> : null}{loading ? "Closing Shift…" : "Register Sales & Close Shift"}
+              {loading ? <LoaderCircle size={19} className="animate-spin" /> : null}{loading ? "Closing Shift…" : "Add Sales & Close Shift"}
             </button>
           </div>
           {error && <p className="mt-4 border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-800" role="alert">{error}</p>}

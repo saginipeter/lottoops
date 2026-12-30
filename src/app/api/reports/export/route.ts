@@ -213,8 +213,15 @@ export async function GET(req: NextRequest) {
     filename = `games_${rangeFromLabel}_${rangeToLabel}.csv`;
   } else if (type === "inventory") {
     // Current inventory snapshot
+    const hasInventoryDateFilter = Boolean(fromParam?.trim() || toParam?.trim());
     const packs = await prisma.pack.findMany({
-      where: { storeId: session.storeId, receivedAt: { gte: fromDate, lte: toDate } },
+      where: {
+        storeId: session.storeId,
+        ...(hasInventoryDateFilter ? { OR: [
+          { status: { in: ["BACK_STOCK", "ACTIVE"] } },
+          { receivedAt: { gte: fromDate, lte: toDate } },
+        ] } : {}),
+      },
       include: { game: { select: { name: true, gameNumber: true, price: true } } },
       orderBy: { receivedAt: "desc" },
     });
@@ -231,7 +238,9 @@ export async function GET(req: NextRequest) {
     ]);
     rows.push(["", "", `Total packs: ${packs.length}`, "", "", "", "", "", "", ""]);
     csv = buildCSV(headers, rows);
-    filename = `inventory_${fromDate.toISOString().slice(0, 10)}_${toDate.toISOString().slice(0, 10)}.csv`;
+    filename = hasInventoryDateFilter
+      ? `inventory_${rangeFromLabel}_${rangeToLabel}.csv`
+      : "inventory_all.csv";
   } else if (type === "activity") {
     const logs = await queryInventoryActivity(session.storeId, {
       from: fromDate,

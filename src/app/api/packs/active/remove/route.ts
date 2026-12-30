@@ -63,9 +63,9 @@ export async function POST(req: NextRequest) {
     if (typeof packId !== "string" || !packId.trim()) {
       return NextResponse.json({ error: "Pack ID is required." }, { status: 400 });
     }
-    const validReasons = ["STOLEN", "RETURNED", "REASSIGNED", "OTHER"] as const;
+    const validReasons = ["STOLEN", "RETURNED", "REASSIGNED", "OTHER", "ACTIVATED_BY_MISTAKE"] as const;
     if (typeof activeRemovalReason !== "string" || !validReasons.includes(activeRemovalReason as typeof validReasons[number])) {
-      return NextResponse.json({ error: "Valid removal reason is required (STOLEN, RETURNED, REASSIGNED, OTHER)." }, { status: 400 });
+      return NextResponse.json({ error: "Valid removal reason is required." }, { status: 400 });
     }
     const reason = activeRemovalReason as typeof validReasons[number];
     if (activeRemovalReasonText !== undefined && typeof activeRemovalReasonText !== "string") {
@@ -153,7 +153,7 @@ export async function POST(req: NextRequest) {
         if (assigned.count !== 1) throw new RemovalError("Target display was assigned by another operation. Refresh and try again.");
       }
 
-      let newStatus: PackStatus = inventoryDestination === "BACK_STOCK" ? "BACK_STOCK" : inventoryDestination === "UNASSIGNED" ? pack.status : "RETURNED";
+      let newStatus: PackStatus = reason === "ACTIVATED_BY_MISTAKE" || inventoryDestination === "BACK_STOCK" ? "BACK_STOCK" : inventoryDestination === "UNASSIGNED" ? pack.status : "RETURNED";
       if (reason === "STOLEN") newStatus = "RETURNED";
       if (reason === "REASSIGNED") newStatus = "ACTIVE";
 
@@ -161,10 +161,10 @@ export async function POST(req: NextRequest) {
         where: { id: pack.id },
         data: {
           status: newStatus,
-          activeRemovalReason: reason,
-          activeRemovalReasonText: reasonText || null,
-          activeRemovalReasonAt: new Date(),
-          activeRemovalSourceSlotId: pack.slot?.id ?? null,
+          activeRemovalReason: reason === "ACTIVATED_BY_MISTAKE" ? null : reason,
+          activeRemovalReasonText: reason === "ACTIVATED_BY_MISTAKE" ? null : reasonText || null,
+          activeRemovalReasonAt: reason === "ACTIVATED_BY_MISTAKE" ? null : new Date(),
+          activeRemovalSourceSlotId: reason === "ACTIVATED_BY_MISTAKE" ? null : pack.slot?.id ?? null,
           activeRemovalReversedAt: null,
           activeRemovalReversedById: null,
           reassignedToSlotId: targetSlot?.id ?? null,
@@ -184,10 +184,13 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const detail = reason === "REASSIGNED"
+      const detail = reason === "ACTIVATED_BY_MISTAKE"
+        ? `Returned mistakenly activated pack ${pack.packNumber ?? pack.serialNumber} from display ${pack.slot?.slotNumber ?? "unknown"} to back stock.`
+        : reason === "REASSIGNED"
         ? `Reassigned pack ${pack.packNumber ?? pack.serialNumber} from display ${pack.slot?.slotNumber ?? "unknown"} to display ${targetSlot?.slotNumber ?? "unknown"}.`
         : `Removed pack ${pack.packNumber ?? pack.serialNumber} from display ${pack.slot?.slotNumber ?? "unknown"} with reason ${reason}${reasonText ? ` (${reasonText})` : ""}.`;
-      await insertActivity(tx, session.storeId, session.userId, pack.id, reason === "REASSIGNED" ? "REASSIGN_DISPLAY" : "REMOVE_FROM_DISPLAY", detail);
+      const action = reason === "ACTIVATED_BY_MISTAKE" ? "RETURN_TO_BACKSTOCK" : reason === "REASSIGNED" ? "REASSIGN_DISPLAY" : "REMOVE_FROM_DISPLAY";
+      await insertActivity(tx, session.storeId, session.userId, pack.id, action, detail);
 
       return updatedPack;
     }, { isolationLevel: "Serializable" });

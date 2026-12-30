@@ -8,7 +8,7 @@ import { resolveTicketAlertDisplayNumber } from "@/lib/alert-display-number";
 interface LowTicketPack { id: string; packNumber: string | null; currentTicketNumber: number | null; slot: { slotNumber: string } | null; game: { name: string; gameNumber: string } }
 interface OpenShift { id: string; openedAt: Date; openedBy: { name: string }; inventoryAudit: { id: string; status: string; lines: Array<{ packId: string; beginningPhysicalTicket: number | null; endingPhysicalTicket: number | null }> } | null }
 interface StaleShipment { id: string; invoiceNumber: string; createdAt: Date; expectedPacks: number }
-interface InventoryNotification { id: string; notificationType: string; title: string; detail: string; severity: string; createdAt: Date; entityId: string; packNumber: string | null; gameNumber: string | null; currentDisplayNumber: string | null; auditDisplaySnapshot: string | null }
+interface InventoryNotification { id: string; notificationType: string; title: string; detail: string; severity: string; createdAt: Date; entityId: string; packNumber: string | null; gameNumber: string | null; currentDisplayNumber: string | null; auditDisplaySnapshot: string | null; shiftNumber: number | null }
 
 export async function GET() {
   const session = await getApiSession();
@@ -75,13 +75,17 @@ export async function GET() {
                n.created_at AS "createdAt", n.entity_id AS "entityId",
                p."packNumber" AS "packNumber", g."gameNumber" AS "gameNumber",
                current_display."slotNumber" AS "currentDisplayNumber",
-               audit_line."slotNumber" AS "auditDisplaySnapshot"
+               audit_line."slotNumber" AS "auditDisplaySnapshot",
+               returned_shift.shift_number AS "shiftNumber"
         FROM inventory_notifications n
         LEFT JOIN inventory_audit_lines audit_line ON audit_line.id = n.entity_id
           AND EXISTS (SELECT 1 FROM inventory_audits scoped_audit WHERE scoped_audit.id = audit_line."auditId" AND scoped_audit."storeId" = n.store_id)
         LEFT JOIN packs p ON p.id = COALESCE(n.pack_id, audit_line."packId", n.entity_id) AND p."storeId" = n.store_id
         LEFT JOIN games g ON g.id = p."gameId"
         LEFT JOIN display_slots current_display ON current_display."packId" = p.id AND current_display."storeId" = n.store_id
+        LEFT JOIN ticket_return_requests returned_ticket ON returned_ticket.id = n.entity_id AND returned_ticket.store_id = n.store_id
+          AND n.notification_type = 'TICKET_RETURN_REVIEW'
+        LEFT JOIN shifts returned_shift ON returned_shift.id = returned_ticket.shift_id AND returned_shift."storeId" = n.store_id
         WHERE n.store_id = $1 ORDER BY n.created_at DESC LIMIT 100`, session.storeId) as typeof notifications;
     } catch {
       // Notifications are created lazily when an audit variance is found.
@@ -111,7 +115,7 @@ export async function GET() {
         return [{ id: `AUDIT_${shift.id}`, alertKey: `AUDIT:${shift.id}`, type: "INCOMPLETE_AUDIT", severity: "URGENT", title: `${stage} incomplete`, detail, createdAt: shift.openedAt.toISOString(), entityId: shift.id }];
       }),
       ...shipments.map((shipment) => ({ id: `SHIPMENT_${shipment.id}`, alertKey: `SHIPMENT:${shipment.id}`, type: "STALE_RECEIVING", severity: "MEDIUM", title: "Receiving draft is overdue", detail: `Order Number ${shipment.invoiceNumber} has been in progress for more than 24 hours (${shipment.expectedPacks} expected pack(s)).`, createdAt: shipment.createdAt.toISOString(), entityId: shipment.id })),
-      ...notifications.map((notification) => ({ id: `NOTIFICATION_${notification.id}`, alertKey: `NOTIFICATION:${notification.id}`, type: notification.notificationType, severity: notification.severity, title: notification.title, detail: notification.detail, packNumber: notification.packNumber, gameNumber: notification.gameNumber, displayNumber: resolveTicketAlertDisplayNumber({ type: notification.notificationType, currentDisplayNumber: notification.currentDisplayNumber, detail: notification.detail, auditDisplaySnapshot: notification.auditDisplaySnapshot }), createdAt: notification.createdAt.toISOString(), entityId: notification.entityId })),
+      ...notifications.map((notification) => ({ id: `NOTIFICATION_${notification.id}`, alertKey: `NOTIFICATION:${notification.id}`, type: notification.notificationType, severity: notification.severity, title: notification.title, detail: notification.detail, packNumber: notification.packNumber, gameNumber: notification.gameNumber, shiftNumber: notification.shiftNumber, displayNumber: resolveTicketAlertDisplayNumber({ type: notification.notificationType, currentDisplayNumber: notification.currentDisplayNumber, detail: notification.detail, auditDisplaySnapshot: notification.auditDisplaySnapshot }), createdAt: notification.createdAt.toISOString(), entityId: notification.entityId })),
       ...shipmentOverrides.map((entry) => ({ id: `SHIPMENT_OVERRIDE_${entry.id}`, alertKey: `SHIPMENT_OVERRIDE:${entry.id}`, type: "SHIPMENT_OVERRIDE", severity: "MEDIUM", title: "Shipment override approved", detail: entry.detail, createdAt: entry.createdAt.toISOString(), entityId: entry.entityId })),
       ...deviceRows.filter((device) => device.healthStatus === "OFFLINE" || device.healthStatus === "STALE" || !device.isPaired).map((device) => ({
         id: `DEVICE_${device.id}`,

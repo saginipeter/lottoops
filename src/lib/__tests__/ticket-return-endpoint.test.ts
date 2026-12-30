@@ -205,7 +205,8 @@ test("ticket return endpoints restore immediately and resolve reviews without re
       }
       if (sql.includes("FROM inventory_notifications")) {
         assert.deepEqual(values, ["store"]);
-        assert.doesNotMatch(sql, /notification_type\s*=/);
+        assert.match(sql, /returned_ticket\.store_id = n\.store_id/);
+        assert.match(sql, /n\.notification_type = 'TICKET_RETURN_REVIEW'/);
         return state.notifications.map((notification) => ({ ...notification, currentDisplayNumber: [state.slot, state.reassignedSlot].find((slot) => slot.packId === notification.packId)?.slotNumber ?? null }));
       }
       if (sql.includes("FROM operational_alert_acknowledgments")) return [];
@@ -249,6 +250,8 @@ test("ticket return endpoints restore immediately and resolve reviews without re
           }
         } else if (values[2] === "INVENTORY_AUDIT_VARIANCE") {
           state.notifications.push({ id: String(values[0]), entityId: String(values[3]), notificationType: String(values[2]), eventKey: String(values[4]), packId: String(values[5]), title: String(values[6]), detail: String(values[7]), severity: String(values[8]), createdAt: new Date() });
+        } else if (values[2] === "REGISTER_SALES_VARIANCE") {
+          state.notifications.push({ id: String(values[0]), entityId: String(values[3]), notificationType: String(values[2]), eventKey: String(values[4]), packId: null, title: String(values[6]), detail: String(values[7]), severity: String(values[8]), createdAt: new Date() });
         } else if (sql.includes("'TICKET_RETURN_REVIEW'")) {
           if (!state.notifications.some((notification) => notification.notificationType === "TICKET_RETURN_REVIEW" && notification.eventKey === String(values[3]))) {
             state.notifications.push({
@@ -879,9 +882,11 @@ test("ticket return endpoints restore immediately and resolve reviews without re
     assert.equal(state.audit.lines[0].variance, 1);
     assert.equal(state.shift.status, "CLOSED");
     assert.equal(state.shiftRegisterSales, 100);
-    assert.equal(state.notifications.length, 1);
+    assert.equal(state.notifications.length, 2);
     assert.equal(state.notifications[0].notificationType, "INVENTORY_AUDIT_VARIANCE");
     assert.match(state.notifications[0].detail, /expected physical ticket 2, observed 3/);
+    assert.equal(state.notifications[1].notificationType, "REGISTER_SALES_VARIANCE");
+    assert.match(state.notifications[1].detail, /Shift 1.*Expected system-tracked sales: \$5\.00; cash register sales entered: \$100\.00; variance: \+\$95\.00/);
     assert.ok(calls.includes("execute"), "post-commit audit variance notification is written");
 
     reset();

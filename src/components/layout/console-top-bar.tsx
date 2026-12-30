@@ -11,6 +11,7 @@ interface ConsoleTopBarProps {
     name: string;
     role: string;
     storeName: string;
+    shiftStatusLabel: string | null;
   };
 }
 
@@ -35,6 +36,7 @@ export function ConsoleTopBar({ user }: ConsoleTopBarProps) {
         <div className="hidden text-center text-[10px] sm:block"><p className="text-white/70">User</p><p className="max-w-28 truncate font-black">{user.name}</p></div>
         <div className="hidden text-center text-[10px] sm:block"><p className="text-white/70">Role</p><p className="font-black">{user.role.replaceAll("_", " ")}</p></div>
         <div className="hidden text-center text-[10px] md:block"><p className="text-white/70">Store</p><p className="max-w-32 truncate font-black">{user.storeName}</p></div>
+        {user.shiftStatusLabel && <div className="text-center text-[10px]"><p className="text-white/70">Shift</p><p className="font-black">{user.shiftStatusLabel}</p></div>}
         {onDashboard ? (
           <span data-tour="logout"><LogoutButton label="Sign out" className="inline-flex min-h-11 w-auto items-center gap-2 px-4 text-sm font-black" /></span>
         ) : <BackButton fallback={dashboardHref} dashboardHref={dashboardHref} />}

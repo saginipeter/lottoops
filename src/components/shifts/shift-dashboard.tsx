@@ -77,7 +77,7 @@ export default function ShiftDashboard({
             <Clock className="mx-auto mb-4 text-gray-400" size={40} />
             <h2 className="text-2xl font-semibold">No Active Shift</h2>
             <p className="mt-2 text-sm text-gray-500">
-              Open shift on terminal {terminalId} to start ticket tracking and Register Scratch Off Sales reconciliation.
+              Open shift on terminal {terminalId} to start ticket tracking and cash register sales reconciliation.
             </p>
             <Button
               className="mt-6"

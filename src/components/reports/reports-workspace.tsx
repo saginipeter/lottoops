@@ -83,6 +83,7 @@ export function ReportsWorkspace({
     from.setDate(from.getDate() - 30);
     return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
   });
+  const [inventoryDateRange, setInventoryDateRange] = useState<ReportDateRangeValue>({ from: "", to: "" });
 
   useEffect(() => {
     try {
@@ -114,7 +115,7 @@ export function ReportsWorkspace({
       case "login-report": return <LoginReport dateRange={dateRange} />;
       case "ticket-status": return <TicketStatusLookupReport />;
       case "activity": return <ActivityReport dateRange={dateRange} />;
-      case "inventory": return <InventoryStatusReport dateRange={dateRange} canRestoreActivePacks={canRestoreActivePacks} canRestoreBackstockPacks={canRestoreBackstockPacks} />;
+      case "inventory": return <InventoryStatusReport dateRange={inventoryDateRange} canRestoreActivePacks={canRestoreActivePacks} canRestoreBackstockPacks={canRestoreBackstockPacks} />;
       case "back-stock-summary": return <BackStockSummaryReport />;
       case "physical-inventory": return <PhysicalInventoryAuditReport />;
       case "inventory-aging": return <InventoryAgingReport dateRange={dateRange} />;
@@ -158,7 +159,9 @@ export function ReportsWorkspace({
         </div>
         {favorites.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3"><span className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">Quick access</span>{favorites.map((key) => { const option = available.find((item) => item.key === key); return option ? <button key={key} type="button" onClick={() => setSelected(key)} className={`border px-3 py-2 text-xs font-bold ${selected === key ? "border-[#087da8] bg-[#e0f6fc] text-[#087da8]" : "border-slate-200 text-slate-600 hover:border-[#087da8]"}`}>{option.label}</button> : null; })}</div>}
       </section>
-      {current.key !== "back-stock-summary" && current.key !== "physical-inventory" && <ReportDateFilter value={dateRange} onChange={setDateRange} />}
+      {current.key === "inventory"
+        ? <ReportDateFilter value={inventoryDateRange} onChange={setInventoryDateRange} />
+        : current.key !== "back-stock-summary" && current.key !== "physical-inventory" && <ReportDateFilter value={dateRange} onChange={setDateRange} />}
       <section aria-labelledby="selected-report-title">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3 border-l-4 border-[#087da8] bg-[#17233f] px-4 py-3 text-white sm:items-center">
           <div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center bg-[#087da8] text-white"><Icon size={18} /></span><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#8be2ff]">{current.group}</p><h2 id="selected-report-title" className="truncate text-lg font-black">{current.label}</h2></div></div>

@@ -5,6 +5,7 @@ import { Camera, CameraOff, Keyboard } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Button } from "@/components/ui/button";
 import { isValidPackBarcode, normalizeBarcodeInput } from "@/lib/barcode";
+import { getMobileBarcodeScanRegion, MOBILE_BARCODE_SCANNER_FPS } from "@/lib/mobile-scanner-config";
 import { normalizeCompleteScannedBarcode } from "@/lib/scanner-validation";
 
 interface PhoneBarcodeScannerProps {
@@ -71,12 +72,8 @@ export function PhoneBarcodeScanner({ onScan, disabled = false }: PhoneBarcodeSc
       // small on many portrait phones, so size the scan region from the live
       // viewfinder instead of clipping most of the barcode.
       const scanConfig = {
-        fps: 10,
-        aspectRatio: 1.777778,
-        qrbox: (viewfinderWidth: number, viewfinderHeight: number) => ({
-          width: Math.min(Math.floor(viewfinderWidth * 0.92), 720),
-          height: Math.min(Math.max(Math.floor(viewfinderHeight * 0.28), 120), 220),
-        }),
+        fps: MOBILE_BARCODE_SCANNER_FPS,
+        qrbox: getMobileBarcodeScanRegion,
         disableFlip: true,
       };
       const scannerConfig = {
@@ -103,17 +100,18 @@ export function PhoneBarcodeScanner({ onScan, disabled = false }: PhoneBarcodeSc
       // camera labels and device IDs reliable on mobile browsers.
       const permissionStream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: "environment" } },
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
       });
       permissionStream.getTracks().forEach((track) => track.stop());
 
       const cameras = await Html5Qrcode.getCameras();
       const rearCamera = cameras.find((camera) => /back|rear|environment|world/i.test(camera.label));
+      const cameraResolution = { width: { ideal: 1280 }, height: { ideal: 720 } };
       const cameraSources: Array<string | MediaTrackConstraints> = [
-        { facingMode: { exact: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        ...(rearCamera ? [rearCamera.id] : []),
-        ...cameras.filter((camera) => camera.id !== rearCamera?.id).map((camera) => camera.id),
-        { facingMode: { ideal: "environment" } },
+        { facingMode: { exact: "environment" }, ...cameraResolution },
+        ...(rearCamera ? [{ deviceId: { exact: rearCamera.id }, ...cameraResolution }] : []),
+        ...cameras.filter((camera) => camera.id !== rearCamera?.id).map((camera) => ({ deviceId: { exact: camera.id }, ...cameraResolution })),
+        { facingMode: { ideal: "environment" }, ...cameraResolution },
       ];
 
       let startedScanner: Html5Qrcode | null = null;
@@ -210,7 +208,7 @@ export function PhoneBarcodeScanner({ onScan, disabled = false }: PhoneBarcodeSc
       <div className={active ? "relative mt-3 min-h-[220px] overflow-hidden rounded-md bg-black" : "hidden"}>
         <div id={readerId} className="min-h-[220px]" />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="relative h-28 w-[90%] max-w-[320px] border border-white/50">
+          <div className="relative h-24 w-[90%] max-w-[640px] border border-white/50">
             <span className="absolute -left-0.5 -top-0.5 h-6 w-6 border-l-4 border-t-4 border-emerald-400" />
             <span className="absolute -right-0.5 -top-0.5 h-6 w-6 border-r-4 border-t-4 border-emerald-400" />
             <span className="absolute -bottom-0.5 -left-0.5 h-6 w-6 border-b-4 border-l-4 border-emerald-400" />

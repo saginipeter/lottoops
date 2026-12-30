@@ -176,6 +176,18 @@ test("active pack removals and restorations are store-scoped, reversible, and co
     }
   });
 
+  await context.test("mistaken activation returns directly to back stock without marking a vendor return", async () => {
+    state = makeState();
+    const response = await remove(removalRequest("ACTIVATED_BY_MISTAKE", { destination: "BACK_STOCK" }));
+    assert.equal(response.status, 200);
+    assert.equal(state.pack.status, "BACK_STOCK");
+    assert.equal(state.pack.activeRemovalReason, null);
+    assert.equal(state.pack.activeRemovalSourceSlotId, null);
+    assert.equal(state.slots[0].packId, null);
+    assert.equal(state.activity[0][1], "RETURN_TO_BACKSTOCK");
+    assert.match(String(state.activity[0][3]), /mistakenly activated.*to back stock/i);
+  });
+
   await context.test("a pack already returned before this migration restores to a manager-selected free display", async () => {
     state = makeState();
     state.pack.status = "RETURNED";

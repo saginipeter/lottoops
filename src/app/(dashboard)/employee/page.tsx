@@ -133,7 +133,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
     },
     {
       label: "Close shift",
-      description: "Enter Register Scratch Off Sales after the ending scans. The audit and shift close together in one step.",
+      description: "Add sales from the cash register after the ending scans. The audit and shift close together in one step.",
       href: `/shifts?terminal=${terminalId}&shiftId=${openShift?.id ?? ""}`,
       state: endingAuditComplete ? "ready" : "locked",
       action: "Close",
@@ -152,7 +152,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-accent">Employee terminal</p>
                 <h1 className="mt-2 text-2xl font-bold tracking-tight">Welcome, {session.name.split(" ")[0]}</h1>
-                <p className="mt-1 text-sm text-text-secondary">{session.storeName ?? "Your store"} <span className="px-1 text-text-tertiary">·</span> Terminal {terminalId}{openShift ? ` · Shift ${openShift.shiftNumber ?? "—"}` : ""}</p>
+                <p className="mt-1 text-sm text-text-secondary">{session.storeName ?? "Your store"} <span className="px-1 text-text-tertiary">·</span> Terminal {terminalId}{session.shiftNumber != null ? ` · Shift ${openShift?.shiftNumber ?? session.shiftNumber} ${openShift ? "Open" : "Closed"}` : ""}</p>
               </div>
               <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-accent/30 bg-accent-soft text-accent"><ShieldCheck size={21} /></div>
             </div>
@@ -162,7 +162,7 @@ export default async function EmployeePage({ searchParams }: EmployeePageProps) 
                 <p className="mt-1 text-sm font-semibold text-text">{completedTasks} of {tasks.length} workflow tasks completed</p>
               </div>
               <span className={`px-3 py-1.5 text-xs font-semibold ${shiftOpen ? "bg-success-soft text-success-soft-text" : "bg-warning-soft text-warning-soft-text"}`}>
-                {shiftOpen ? "Shift open" : "No open shift"}
+                {openShift ? `Shift ${openShift.shiftNumber ?? session.shiftNumber ?? "—"} Open` : session.shiftNumber != null ? `Shift ${session.shiftNumber} Closed` : "No open shift"}
               </span>
             </div>
           </div>

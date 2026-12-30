@@ -252,6 +252,7 @@ export default async function ShiftsPage({ searchParams }: ShiftsPageProps) {
       shift={hydratedShiftData}
       step={workflowStep}
       activeDisplayPackIds={activePackIds}
+      expectedSales={hydratedShiftData.lines.reduce((total: number, shiftLine: { salesAmount: unknown }) => total + Number(shiftLine.salesAmount ?? 0), 0)}
     /> : <ShiftPos
       shift={hydratedShiftData}
       recentClosedShift={recentClosedShift ? JSON.parse(JSON.stringify(recentClosedShift)) : null}

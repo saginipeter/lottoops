@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "You can only close the numbered shift assigned to your current session." }, { status: 403 });
     }
     if (!registerAmountProvided || !Number.isFinite(registerScratchOffSales) || registerScratchOffSales < 0) {
-      return NextResponse.json({ error: "Enter a valid Register Scratch Off Sales amount before closing this shift." }, { status: 409 });
+      return NextResponse.json({ error: "Enter a valid cash register sales amount before closing this shift." }, { status: 409 });
     }
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // Returns and sales lock the shift before packs. Read inventory only after both locks.
@@ -196,6 +196,7 @@ export async function POST(req: NextRequest) {
       });
       return {
         terminalId,
+        shiftNumber: shift.shiftNumber,
         totalTickets,
         systemTrackedSales: totalSales,
         registerScratchOffSales,
@@ -203,7 +204,7 @@ export async function POST(req: NextRequest) {
         completedAudit,
       };
     });
-    const { terminalId, completedAudit, ...totals } = result;
+    const { terminalId, shiftNumber, completedAudit, ...totals } = result;
     if (completedAudit) {
       await logInventoryActivity({
         storeId: session.storeId,
@@ -233,6 +234,17 @@ export async function POST(req: NextRequest) {
       detail: "Shift closed successfully.", performedById: session.userId,
       performedByName: session.name, terminalId,
     });
+    if (Math.abs(totals.salesVariance) >= 0.005) {
+      await createInventoryNotification({
+        storeId: session.storeId,
+        type: "REGISTER_SALES_VARIANCE",
+        entityId: shiftId,
+        eventKey: `REGISTER_SALES_VARIANCE:${shiftId}`,
+        title: "Register sales variance requires review",
+        detail: `Shift ${shiftNumber ?? "Unnumbered"} closed by ${session.name}. Expected system-tracked sales: $${totals.systemTrackedSales.toFixed(2)}; cash register sales entered: $${totals.registerScratchOffSales.toFixed(2)}; variance: ${totals.salesVariance >= 0 ? "+" : "−"}$${Math.abs(totals.salesVariance).toFixed(2)}. Review and reconcile this difference.`,
+        severity: "HIGH",
+      }).catch((error) => console.warn("Unable to create register sales variance notification", error));
+    }
     return NextResponse.json({ success: true, ...totals });
   } catch (error) {
     if (error instanceof CloseError) return NextResponse.json({ error: error.message }, { status: error.status });

@@ -58,6 +58,11 @@ export function ShiftPos({
     const line = openingLineByPack.get(packId) as { endingPhysicalTicket: number | null } | undefined;
     return line?.endingPhysicalTicket != null;
   });
+  const shiftStatusLabel = shift
+    ? `Shift ${shift.shiftNumber ?? "—"} Open`
+    : recentClosedShift
+      ? `Shift ${recentClosedShift.shiftNumber ?? "—"} Closed`
+      : "No open shift";
 
   async function requestShift(payload: { shiftNumber?: string; shiftId?: string }) {
     setLoading(true);
@@ -83,14 +88,14 @@ export function ShiftPos({
 
   async function clockOut() {
     if (!shift || reportedAmount === null || !Number.isFinite(reportedAmount) || reportedAmount < 0) {
-      setMessage("Enter the Register Scratch Off Sales amount before closing this shift.");
+      setMessage("Enter the cash register sales total before closing this shift.");
       return;
     }
     if (!closingComplete) {
       setMessage("Scan the ending ticket on every active display before closing this shift.");
       return;
     }
-    if (!window.confirm("Register Scratch Off Sales and close this shift? The ending audit will be reconciled as part of the same step.")) return;
+    if (!window.confirm("Add sales from the cash register and close this shift? The ending audit will be reconciled as part of the same step.")) return;
     setLoading(true);
     setMessage("");
     try {
@@ -123,10 +128,10 @@ export function ShiftPos({
   }
 
   return <div className="min-h-full bg-[#f4f7fb] text-[#17233f]">
-    <header className="border-b border-slate-200 bg-white px-5 py-3 sm:px-8"><div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#087da8]">{storeName} · Shift management · {terminalId || "Choose terminal"}</p><h1 className="mt-1 text-2xl font-black tracking-tight">SHIFT</h1></div><div className="text-right"><p className="text-xs text-slate-500">Signed in as</p><p className="text-sm font-bold">{employeeName}</p><p className={`mt-1 inline-block rounded px-2 py-1 text-base font-black ${shift ? "bg-emerald-50 text-emerald-700" : "bg-amber-100 text-amber-950"}`}>{shift ? "ON SHIFT" : "NO SHIFT SELECTED"}</p></div></div></header>
+    <header className="border-b border-slate-200 bg-white px-5 py-3 sm:px-8"><div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#087da8]">{storeName} · Shift management · {terminalId || "Choose terminal"}</p><h1 className="mt-1 text-2xl font-black tracking-tight">SHIFT</h1></div><div className="text-right"><p className="text-xs text-slate-500">Signed in as</p><p className="text-sm font-bold">{employeeName}</p><p className={`mt-1 inline-block rounded px-2 py-1 text-base font-black ${shift ? "bg-emerald-50 text-emerald-700" : recentClosedShift ? "bg-slate-100 text-slate-700" : "bg-amber-100 text-amber-950"}`}>{shiftStatusLabel}</p></div></div></header>
     <main className="mx-auto max-w-[1180px] px-5 py-5 sm:px-8 sm:py-7">
       {canOpenShifts && !shift && <InlineGuidance title="Choose Shift + Terminal">Select a terminal to continue. Choose a terminal, then select Shift 1 or Shift 2. Open shifts are not joined automatically.</InlineGuidance>}
-      {shift && <InlineGuidance title={openingComplete ? "Close Shift" : "Opening Audit Required"}>{openingComplete ? "Close Shift: complete the ending audit scan, then enter Register Scratch Off Sales and close your shift." : "Complete Opening Audit: scan the first ticket on each active slot before tracking tickets."}</InlineGuidance>}
+      {shift && <InlineGuidance title={openingComplete ? "Close Shift" : "Opening Audit Required"}>{openingComplete ? "Close Shift: complete the ending audit scan, then add sales from the cash register." : "Complete Opening Audit: scan the first ticket on each active slot before tracking tickets."}</InlineGuidance>}
       {canOpenShifts && <section data-tour="shift-selection" className="mb-4 border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="text-xs font-black uppercase tracking-wide text-[#087da8]">Choose Shift + Terminal</p><h2 className="mt-1 text-lg font-black">{terminalId ? `${terminalId} · Open shifts ${openShifts.length}/2` : "Select a terminal to continue"}</h2></div>
@@ -161,7 +166,26 @@ function ClockedOut({ employeeName, terminalId, recentClosedShift, isEmployee, m
 }
 
 function RegisterSalesReconciliation({ systemTrackedSales, registerScratchOffSales, setRegisterScratchOffSales, variance, onClose, loading, closeReady }: { systemTrackedSales: number; registerScratchOffSales: string; setRegisterScratchOffSales: (value: string) => void; variance: number | null; onClose: () => void; loading: boolean; closeReady: boolean }) {
-  return <div className="rounded-2xl border border-[#1688ff]/25 bg-white p-5 shadow-sm"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start"><div><p className="text-xs font-black uppercase tracking-[0.16em] text-[#087da8]">Shift close check</p><h3 className="mt-1 text-xl font-black">Register Scratch Off Sales</h3><p className="operator-guidance-hint mt-2">Enter the scratch-off sales total shown by the lottery register.</p><p className="mt-1 text-sm text-slate-500">After the ending scans are complete, this one submission records the total, reconciles the audit, and closes the shift.</p></div><div className="grid gap-2 text-right text-xs"><Detail label="System tracked ticket value" value={formatCurrency(systemTrackedSales)} /></div></div><div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end"><label className="block flex-1 text-xs font-black uppercase tracking-wide text-slate-500">Register Scratch Off Sales<input value={registerScratchOffSales} onChange={(event) => setRegisterScratchOffSales(event.target.value)} inputMode="decimal" type="number" min="0" step="0.01" placeholder="0.00" className="mt-2 min-h-14 w-full rounded-xl border-2 border-slate-200 px-4 text-2xl font-black outline-none focus:border-[#1688ff]" /></label><div className={`min-h-14 rounded-xl px-4 py-3 text-center ${variance === null ? "bg-slate-100 text-slate-500" : Math.abs(variance) < 0.005 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}><p className="text-[10px] font-black uppercase">Difference</p><p className="text-lg font-black">{variance === null ? "—" : formatCurrency(variance)}</p></div><button type="button" onClick={onClose} disabled={loading || !closeReady || registerScratchOffSales === "" || !Number.isFinite(Number(registerScratchOffSales)) || Number(registerScratchOffSales) < 0} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#17233f] px-5 text-sm font-black text-white disabled:bg-slate-300"><LogOut size={17} /> {loading ? "Closing…" : "Register Sales & Close Shift"}</button></div></div>;
+  return (
+    <div className="rounded-2xl border border-[#1688ff]/25 bg-white p-5 shadow-sm">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-[#087da8]">Shift close check</p>
+          <h3 className="mt-1 text-xl font-black">Add sales from cash register</h3>
+          <p className="operator-guidance-hint mt-2">Enter the scratch-off sales total shown by the lottery register.</p>
+          <p className="mt-1 text-sm text-slate-500">After the ending scans are complete, this one submission records the total, reconciles the audit, and closes the shift.</p>
+        </div>
+        <div className="grid gap-2 text-right text-xs"><Detail label="Expected system sales" value={formatCurrency(systemTrackedSales)} /></div>
+      </div>
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <label className="block flex-1 text-xs font-black uppercase tracking-wide text-slate-500">Add sales from cash register
+          <input value={registerScratchOffSales} onChange={(event) => setRegisterScratchOffSales(event.target.value)} inputMode="decimal" type="number" min="0" step="0.01" placeholder="0.00" className="mt-2 min-h-14 w-full rounded-xl border-2 border-slate-200 px-4 text-2xl font-black outline-none focus:border-[#1688ff]" />
+        </label>
+        <div className={`min-h-14 rounded-xl px-4 py-3 text-center ${variance === null ? "bg-slate-100 text-slate-500" : Math.abs(variance) < 0.005 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}><p className="text-[10px] font-black uppercase">Difference</p><p className="text-lg font-black">{variance === null ? "—" : formatCurrency(variance)}</p></div>
+        <button type="button" onClick={onClose} disabled={loading || !closeReady || registerScratchOffSales === "" || !Number.isFinite(Number(registerScratchOffSales)) || Number(registerScratchOffSales) < 0} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#17233f] px-5 text-sm font-black text-white disabled:bg-slate-300"><LogOut size={17} />{loading ? "Closing…" : "Add Sales & Close Shift"}</button>
+      </div>
+    </div>
+  );
 }
 
 function formatDate(value: string | Date | null | undefined) { return value ? new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—"; }

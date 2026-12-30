@@ -33,7 +33,7 @@ export function RemoveActivePackModal({
   onSuccess,
   slots,
 }: RemoveActivePackModalProps) {
-  const [activeRemovalReason, setActiveRemovalReason] = useState<"STOLEN" | "RETURNED" | "REASSIGNED" | "OTHER">("RETURNED");
+  const [activeRemovalReason, setActiveRemovalReason] = useState<"STOLEN" | "RETURNED" | "REASSIGNED" | "OTHER" | "ACTIVATED_BY_MISTAKE">("RETURNED");
   const [activeRemovalReasonText, setActiveRemovalReasonText] = useState("");
   const [reassignToSlotId, setReassignToSlotId] = useState("");
   const [loading, setLoading] = useState(false);
@@ -46,6 +46,7 @@ export function RemoveActivePackModal({
     RETURNED: "Returned to State",
     REASSIGNED: "Reassigned to another display",
     OTHER: "Other",
+    ACTIVATED_BY_MISTAKE: "Returned to Back Stock (activated by mistake)",
   };
 
   function reviewRemoval() {
@@ -78,6 +79,7 @@ export function RemoveActivePackModal({
           activeRemovalReason,
           activeRemovalReasonText: activeRemovalReasonText.trim() || undefined,
           reassignToSlotId: activeRemovalReason === "REASSIGNED" ? reassignToSlotId : undefined,
+          destination: activeRemovalReason === "ACTIVATED_BY_MISTAKE" ? "BACK_STOCK" : undefined,
         }),
       });
 
@@ -164,6 +166,7 @@ export function RemoveActivePackModal({
               <option value="RETURNED">Returned to State</option>
               <option value="STOLEN">Stolen</option>
               <option value="REASSIGNED">Reassign to Display</option>
+              <option value="ACTIVATED_BY_MISTAKE">Return to Back Stock (activated by mistake)</option>
               <option value="OTHER">Other</option>
             </select>
           </div>
@@ -216,9 +219,11 @@ export function RemoveActivePackModal({
           </div>
         </div> : <div className="space-y-5">
           <p className="text-sm text-text-secondary">
-            Please confirm you want to {activeRemovalReason === "REASSIGNED" ? "move" : "remove"} this pack.
+            Please confirm you want to {activeRemovalReason === "ACTIVATED_BY_MISTAKE" ? "return" : activeRemovalReason === "REASSIGNED" ? "move" : "remove"} this pack.
             {activeRemovalReason === "REASSIGNED" ? (
               <> It will move from <strong>Display {pack?.slot?.slotNumber ?? "—"}</strong> to <strong>Display {targetSlot?.slotNumber ?? "—"}</strong>.</>
+            ) : activeRemovalReason === "ACTIVATED_BY_MISTAKE" ? (
+              <> It will be removed from <strong>Display {pack?.slot?.slotNumber ?? "—"}</strong> and restored to <strong>Back Stock</strong>. This will not be recorded as a vendor return or loss.</>
             ) : (
               <> Its reason will be recorded as <strong>{reasonLabels[activeRemovalReason]}</strong>{activeRemovalReason === "OTHER" ? `: ${activeRemovalReasonText.trim()}` : ""}.</>
             )}
@@ -228,9 +233,9 @@ export function RemoveActivePackModal({
           </p>
           <div className="flex justify-end gap-3 border-t pt-4">
             <Button variant="secondary" disabled={loading} onClick={() => setConfirming(false)}>Back</Button>
-            <Button onClick={() => void submitRemoval()} disabled={loading} variant="destructive">
+            <Button onClick={() => void submitRemoval()} disabled={loading} variant={activeRemovalReason === "ACTIVATED_BY_MISTAKE" ? "default" : "destructive"}>
               {loading && <Loader2 size={16} className="mr-2 animate-spin" />}
-              Confirm Removal
+              {activeRemovalReason === "ACTIVATED_BY_MISTAKE" ? "Return to Back Stock" : "Confirm Removal"}
             </Button>
           </div>
         </div>}

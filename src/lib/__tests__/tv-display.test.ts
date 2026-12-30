@@ -82,10 +82,10 @@ test("TV slot HUDs show current and next ticket numbers in preview and kiosk mod
   }
 });
 
-test("TV screens show at most 50 real entries in a 10-column 5-row grid", () => {
+test("TV screens show at most 60 real entries in a 10-column 6-row grid", () => {
   const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, async prefetch() {} };
   for (const kioskMode of [false, true]) {
-    for (const count of [0, 1, 14, 15, 16, 20, 30, 31, 40, 49, 50, 51, 99, 100, 101]) {
+    for (const count of [0, 1, 14, 15, 16, 20, 30, 31, 40, 49, 50, 51, 59, 60, 61, 119, 120, 121]) {
       const slots = Array.from({ length: count }, (_, index) => ({
         id: `slot-${index}`, packId: `pack-${index}`, gameId: `game-${index}`, slotNumber: String(index + 1),
         gameName: `Test game ${index + 1}`, gameNumber: "1234", ticketPrice: 1,
@@ -104,7 +104,7 @@ test("TV screens show at most 50 real entries in a 10-column 5-row grid", () => 
         assert.match(html, /tv-board-stack/);
         assert.match(html, new RegExp(`Test game ${visibleCount} artwork`));
         assert.match(html, /grid-template-columns:repeat\(10,minmax\(0,1fr\)\)/);
-        assert.match(html, /grid-template-rows:repeat\(5,minmax\(0,1fr\)\)/);
+        assert.match(html, /grid-template-rows:repeat\(6,minmax\(0,1fr\)\)/);
         assert.doesNotMatch(html, /width:8cm|height:10cm|flex:0 0 8cm/);
         assert.equal((html.match(/class="tv-jackpot-board tv-jackpot-board-artwork"/g) ?? []).length, visibleCount);
       }
@@ -130,13 +130,13 @@ test("TV slot labels use uppercase SLOT and unpadded integers through slot 100",
 });
 
 test("screen partitioning includes each entry once, in natural display order, without mutating inventory", () => {
-  assert.equal(TV_SCREEN_CAPACITY, 50);
-  for (const count of [0, 1, 49, 50, 51, 100, 101, 125]) {
+  assert.equal(TV_SCREEN_CAPACITY, 60);
+  for (const count of [0, 1, 59, 60, 61, 120, 121, 125]) {
     const slots = Array.from({ length: count }, (_, index) => ({ id: `display-${index}`, slotNumber: String(index + 1) })).reverse();
     const original = slots.map(slot => slot.id);
     const screens = splitTvScreens(slots);
-    assert.equal(screens.length, Math.max(1, Math.ceil(count / 50)));
-    assert.ok(screens.every(screen => screen.length <= 50));
+    assert.equal(screens.length, Math.max(1, Math.ceil(count / 60)));
+    assert.ok(screens.every(screen => screen.length <= 60));
     assert.equal(screens.flat().length, count);
     assert.equal(new Set(screens.flat().map(slot => slot.id)).size, count);
     assert.deepEqual(screens.flat().map(slot => Number(slot.slotNumber)), Array.from({ length: count }, (_, index) => index + 1));
@@ -163,14 +163,14 @@ test("screen links preserve kiosk access and removed overflow entries do not dup
   const render = (screenNumber: number, entries = slots) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router },
     createElement(TvDisplayBoard, { slots: entries, kioskMode: true, refreshSeconds: 15, screenNumber, kioskToken: "signed-token" })));
   const second = render(2);
-  assert.equal((second.match(/<article /g) ?? []).length, 50);
-  assert.match(second, /data-display-id="slot-50"/);
-  assert.match(second, /data-display-id="slot-99"/);
+  assert.equal((second.match(/<article /g) ?? []).length, 41);
+  assert.match(second, /data-display-id="slot-60"/);
+  assert.match(second, /data-display-id="slot-100"/);
   assert.doesNotMatch(second, /data-display-id="slot-0"/);
-  assert.match(second, /screen=3&amp;interval=15&amp;token=signed-token/);
   assert.match(second, /screen=1&amp;interval=15&amp;token=signed-token/);
-  assert.equal((render(3).match(/<article /g) ?? []).length, 1);
-  const empty = render(2, slots.slice(0, 50));
+  assert.doesNotMatch(second, /screen=3&amp;interval=15&amp;token=signed-token/);
+  assert.equal((render(3).match(/<article /g) ?? []).length, 0);
+  const empty = render(2, slots.slice(0, 60));
   assert.equal((empty.match(/<article /g) ?? []).length, 0);
   assert.match(empty, /No games on Screen 2/);
 });

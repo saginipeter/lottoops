@@ -99,23 +99,23 @@ export function ActivatePackModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-2xl flex-col overflow-hidden p-4 sm:max-h-[calc(100dvh-2rem)] sm:w-full sm:p-6">
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:max-h-[calc(100dvh-2rem)] sm:w-full sm:gap-4 sm:p-5">
         <DialogHeader className="shrink-0">
           <DialogTitle>Activate Pack</DialogTitle>
         </DialogHeader>
 
         {error && (
-          <div className="flex gap-3 rounded-lg bg-red-50 p-4 text-sm text-red-700">
-            <AlertCircle size={20} className="flex-shrink-0" />
+          <div className="flex gap-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle size={18} className="flex-shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain pr-1">
+        <div className="grid min-h-0 grid-cols-2 content-start gap-x-3 gap-y-3 sm:gap-x-4 sm:gap-y-4">
           {/* Pack Info */}
           {pack && (
-            <Panel className="p-4 bg-gray-50">
-              <div className="grid grid-cols-3 gap-4">
+            <Panel className="col-span-2 bg-gray-50 p-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 <div>
                   <p className="text-xs text-gray-500">Serial #</p>
                   <p className="font-mono font-semibold">{pack.serialNumber}</p>
@@ -133,8 +133,8 @@ export function ActivatePackModal({
           )}
 
           {/* Activation Number */}
-          <div>
-            <label className="block text-sm font-medium mb-2">
+          <div className="col-span-2 sm:col-span-1">
+            <label className="mb-1 block text-xs font-semibold sm:text-sm">
               Activation Number
             </label>
             <input
@@ -145,14 +145,14 @@ export function ActivatePackModal({
               pattern="[0-9]*"
               autoComplete="off"
               placeholder="Enter the 19-digit activation number."
-              className="w-full rounded-lg border px-4 py-2"
+              className="min-h-10 w-full rounded-md border px-3 py-2"
             />
-            <p className="operator-guidance-hint mt-2">Enter the 19-digit activation number.</p>
+            <p className="operator-guidance-hint mt-1 text-xs">Enter the 19-digit activation number.</p>
           </div>
 
           {/* Activation Receipt Photo */}
-          <div>
-            <label className="block text-sm font-medium mb-2">
+          <div className="col-span-2">
+            <label className="mb-1 block text-xs font-semibold sm:text-sm">
               Activation Receipt Photo
             </label>
             <InvoiceUpload
@@ -160,17 +160,18 @@ export function ActivatePackModal({
               title="Upload Activation Receipt Photo"
               previewAlt="Activation receipt photo"
               errorMessage="Failed to upload activation receipt photo."
+              compact
               onChange={setActivationReceiptPhoto}
             />
           </div>
 
           {/* First or Last Ticket */}
-          <div>
-            <label className="block text-sm font-medium mb-2">
+          <div className="col-span-2 sm:col-span-1">
+            <label className="mb-1 block text-xs font-semibold sm:text-sm">
               Ticket Tracking Order
             </label>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2">
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <label className="flex items-center gap-2 text-xs sm:text-sm">
                 <input
                   type="radio"
                   name="firstOrLast"
@@ -181,7 +182,7 @@ export function ActivatePackModal({
                 />
                 <span className="text-sm">Track from First Ticket</span>
               </label>
-              <label className="flex items-center gap-2">
+              <label className="flex items-center gap-2 text-xs sm:text-sm">
                 <input
                   type="radio"
                   name="firstOrLast"
@@ -196,15 +197,15 @@ export function ActivatePackModal({
           </div>
 
           {/* Display Selection */}
-          <div>
-            <label className="block text-sm font-medium mb-2">
+          <div className="col-span-2 sm:col-span-1">
+            <label className="mb-1 block text-xs font-semibold sm:text-sm">
               Display # *
             </label>
             {availableSlots.length > 0 ? (
               <select
                 value={selectedSlotId}
                 onChange={(e) => setSelectedSlotId(e.target.value)}
-                className="w-full rounded-lg border px-4 py-2"
+                className="min-h-10 w-full rounded-md border px-3 py-2"
               >
                 <option value="">Select a display...</option>
                 {availableSlots.map((slot) => (
@@ -214,14 +215,14 @@ export function ActivatePackModal({
                 ))}
               </select>
             ) : (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
                 No available displays. Manage your display inventory first.
               </div>
             )}
           </div>
         </div>
 
-        <div className="flex shrink-0 justify-end gap-3 border-t border-border pt-4 sm:pt-6">
+        <div className="flex shrink-0 justify-end gap-2 border-t border-border pt-3 sm:gap-3 sm:pt-4">
           <DialogClose asChild>
             <Button variant="secondary">Cancel</Button>
           </DialogClose>
